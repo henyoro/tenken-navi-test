@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>点検ナビ テスト版</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 店舗スタッフが片手で使う社内ツール
+   IDEA 運転席のステッカーと画面を見比べる照合カード
+   PICTURE スマホ画面そのもの（実際に操作できる）
+   COLOUR 白地、濃い墨、業務用の青。状態は青=一致、赤=不一致、黄=確認できない、灰=未確認
+   TYPE Noto Sans JP 800 + 400
+   LAYOUT PC: 左にスマホ画面、右にケース・記録・仮の扱い。スマホ: ケース→画面→記録 */
+/* 見た目は vantech.jp に合わせる：墨 #171717 の帯、白、温かいオフホワイト #f4f3ef / #f8f7f5、グレー #d7d9de、補助文字 #555、Noto Sans JP、丸いピル型ボタン */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#111);--card:light-dark(#fff,#1d1d1d);--soft:light-dark(#f8f7f5,#262626);--ink:light-dark(#171717,#f4f3ef);--sub:light-dark(#555,#b5b5b5);--line:light-dark(#d7d9de,#3a3a3a);--head:#171717;--blue:light-dark(#1450c8,#6d9bff);--bluebg:light-dark(#e6eeff,#18264a);--red:light-dark(#c62828,#ff7b7b);--redbg:light-dark(#fdeaea,#3a1a1c);--amb:light-dark(#8a5300,#ffc65c);--ambbg:light-dark(#fff3d1,#3a2d10);--gray:light-dark(#5f6875,#aab3bf);--graybg:light-dark(#eceff3,#232a33)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.top{background:var(--head);color:#fff}
+header{padding-block:32px 28px;max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,36px);line-height:1.2;letter-spacing:.02em;margin:0 0 8px;font-weight:700}
+header p{margin:0;color:#ccc;max-width:60em;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding-block:16px 48px;display:grid;gap:24px;grid-template-columns:minmax(0,400px) minmax(0,1fr);grid-template-areas:"phone manual" "phone cases" "phone recs" "phone rules";align-items:start}
+.phone{grid-area:phone;background:var(--card);border:1px solid var(--line);border-radius:28px;overflow:hidden;position:sticky;top:16px}
+.manual{grid-area:manual}
+.mlist{display:grid;gap:10px;margin-top:14px}
+.mbtn{display:flex;justify-content:space-between;align-items:center;text-align:left;background:var(--card);border:2px solid var(--line);color:var(--ink);border-radius:16px;padding:14px 16px}
+.mbtn small{display:block;font-weight:400;color:var(--sub);font-size:13px}
+.prog{height:6px;border-radius:3px;background:var(--line);margin:10px 0 4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ink)}
+.work{border:1px solid var(--line);border-radius:14px;margin-top:10px;overflow:hidden}
+.work summary{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;font-weight:700;list-style:none;min-height:52px}
+.work summary::-webkit-details-marker{display:none}
+.work .no{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:13px}
+.work.ok .no{background:var(--ink);color:var(--card)}
+.work .body{padding:0 14px 14px}
+.work ol{margin:0 0 10px;padding-left:1.3em;font-size:15px}
+.caution{background:var(--ambbg);color:var(--amb);border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 10px}
+.caution b{display:block}
+.caution .lines p{color:var(--amb)}
+.lines p{margin:0 0 4px;font-size:15px;padding-left:1em;text-indent:-1em}
+.lines p:not(.sh)::before{content:"・"}
+.lines p.sh{font-weight:700;margin-top:10px;padding-left:0;text-indent:0}
+.work summary span:only-child{font-size:15px}
+.ilist{list-style:none;margin:12px 0 0;padding:0}
+.ilist button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-radius:0;color:var(--ink);font-weight:500;font-size:14px;padding:10px 2px;min-height:56px}
+.ilist .no{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:12px;font-weight:700}
+.ilist .it{flex:1}
+.ilist .pill,.pill{flex:none;font-size:12px;font-weight:700;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.jud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.jud button{background:var(--card);border-color:var(--line);color:var(--ink);font-size:15px;padding:8px 4px;white-space:nowrap}
+.num{background:var(--ambbg);color:var(--amb);border-radius:4px;padding:0 3px;font-weight:700}
+.note.err b{display:block}
+.note.err .lines p{color:var(--red)}
+.tally{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;margin:12px 0}
+.tally div{border-radius:12px;padding:10px 12px}
+.tally b{display:block;font-size:28px;line-height:1.1}
+.tally span{font-size:13px;font-weight:700}
+.res{list-style:none;margin:8px 0 0;padding:0}
+.res li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.adv{background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:10px}
+.adv b{display:block;margin-bottom:4px}
+.adv p{margin:0 0 6px;font-size:15px}
+.adv p{white-space:normal}
+#report{position:fixed;inset:0;z-index:50;background:color-mix(in srgb,var(--bg) 92%,#000);overflow-y:auto;padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 40px max(12px,env(safe-area-inset-left,0px))}
+.rbar{position:sticky;top:0;display:flex;gap:10px;align-items:center;max-width:820px;margin:0 auto 12px;padding:8px 0;background:inherit;flex-wrap:wrap}
+.rbar button{min-height:44px}
+@media (max-width:760px){.rbar{position:static;gap:8px}.rbar button{padding-inline:14px}}
+.rtabs{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.rtabs button{border:0;border-radius:0;background:transparent;color:var(--ink);padding:0 14px;font:inherit;font-weight:700;min-height:44px;cursor:pointer}
+.rtabs button[aria-selected="true"]{background:#171717;color:#fff}
+.mitem{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;break-inside:avoid}
+.mitem h4{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.mitem .say{background:var(--soft);border-radius:8px;padding:8px 10px;margin:6px 0}
+.mitem .say p{margin:0 0 4px}
+.mitem .lbl{font-size:12px;font-weight:700;color:var(--sub,#666);margin:6px 0 2px}
+.mitem ul{margin:0;padding-left:1.2em}
+@media print{body>*:not(#report){display:none!important}#report{position:static;background:#fff;padding:0}.rbar{display:none}.rdoc{border:0;max-width:none;padding:0}.rhead{margin:0 0 16px;border-radius:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.rdoc{max-width:820px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,4vw,40px);font-size:14px}
+.rhead{display:flex;gap:16px;align-items:center;background:#171717;color:#fff;margin:calc(-1*clamp(16px,4vw,40px)) calc(-1*clamp(16px,4vw,40px)) 20px;padding:18px clamp(16px,4vw,40px);border-radius:12px 12px 0 0}
+.rhead .logo{height:40px;margin:0}
+.rhead h2{margin:0;font-size:22px}
+.rhead p{margin:0;color:#ccc;font-size:13px}
+.rdoc h3{font-size:16px;margin:22px 0 8px;border-bottom:2px solid var(--ink);padding-bottom:4px}
+.rdoc table{width:100%;border-collapse:collapse}
+.rdoc th,.rdoc td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.rdoc th{background:var(--soft);white-space:nowrap;font-weight:700}
+.rt td:first-child,.rt td:nth-child(3){white-space:nowrap}
+.rt tr.hl td{background:var(--ambbg)}
+.rsum{font-weight:700}
+.sign{margin-top:24px}
+.sign td{height:56px}
+@media(max-width:600px){.meta th,.meta td{display:block;width:100%}.meta tr{display:block}.rdoc .stack thead{display:none}.rdoc .stack tr{display:grid;padding:6px 0;border-bottom:1px solid var(--line)}.rdoc .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 4px}.rdoc .stack td::before{content:attr(data-l);color:var(--sub);flex:none}}
+.jud button.on{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.manual ol{margin:0;padding-left:1.4em;display:grid;gap:8px}
+.manual ol ul{margin:6px 0 0;padding-left:1.1em;font-size:15px;color:var(--sub)}
+.manual .help{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:var(--soft);font-weight:700}
+.cases{grid-area:cases}.recs{grid-area:recs}.rules{grid-area:rules}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:var(--head);color:#fff;font-weight:700;font-size:14px;letter-spacing:.08em}
+.logo{display:block;height:44px;width:auto;margin-bottom:18px}
+.logo.sm{height:26px;margin:0}
+.modes{background:var(--head);display:flex;justify-content:center;padding:8px 12px;border-bottom:1px solid #333}
+.mseg{display:flex;border:1px solid #555;border-radius:999px;overflow:hidden}
+.mseg button{background:transparent;color:#ddd;border:0;border-radius:0;font:inherit;font-size:14px;font-weight:700;padding:0 16px;min-height:40px;cursor:pointer}
+.mseg button[aria-pressed="true"]{background:#fff;color:#171717}
+.sheetv{display:none;padding-block:16px 48px;max-width:1400px;margin:0 auto}
+body.sheet .sheetv{display:block}
+body.sheet .top,body.sheet .wrap{display:none}
+body.worker .top,body.worker .manual,body.worker .cases,body.worker .recs,body.worker .rules{display:none}
+body.worker .wrap{grid-template-columns:minmax(0,560px);grid-template-areas:"phone";justify-content:center;padding-top:0}
+body.worker .phone{position:static;border-radius:0 0 20px 20px;border-top:0}
+@media(max-width:760px){body.worker .band.wrap{padding-left:0;padding-right:0}body.worker .phone{border-radius:0;border-left:0;border-right:0}body.worker #screen{min-height:calc(100dvh - 160px)}}
+.sheethead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.sheethead h2{margin:0;font-size:22px}
+.shbtns{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.shbtns button{min-height:44px}
+.xl{border:1px solid #c8c8c8;border-radius:8px;overflow:hidden;background:#fff;color:#222;color-scheme:light}
+.xlbar{display:flex;gap:10px;align-items:center;padding:6px 10px;border-bottom:1px solid #d4d4d4;background:#f3f3f3;font-size:13px;font-family:Arial,sans-serif}
+.xlbar .fx{font-style:italic;color:#666}
+.xlgrid{overflow:auto;max-height:70vh}
+.xlgrid table{border-collapse:collapse;font-family:Arial,'Noto Sans JP',sans-serif;font-size:13px}
+.xlgrid th,.xlgrid td{border:1px solid #d4d4d4;padding:3px 8px;white-space:nowrap;height:24px}
+.xlgrid thead th{background:#efefef;color:#555;font-weight:400;text-align:center;position:sticky;top:0;z-index:1}
+.xlgrid tbody th{background:#efefef;color:#555;font-weight:400;text-align:center;position:sticky;left:0;min-width:36px}
+.xlgrid tr.hdr td{background:#1f4e78;color:#fff;font-weight:700}
+.xlgrid td.n{text-align:right}
+.xlgrid td.wrapc{white-space:normal;min-width:280px;max-width:420px}
+.xlgrid tr.new td{background:#fff2cc;transition:background 2s}
+.xlgrid td.ng{color:#c00000;font-weight:700}
+.xltabs{display:flex;gap:0;border-top:1px solid #d4d4d4;background:#f3f3f3;padding:0 8px}
+.xltabs button{border:0;border-radius:0;background:transparent;font:inherit;font-size:13px;color:#444;padding:0 16px;min-height:36px;cursor:pointer;border-bottom:3px solid transparent}
+.xltabs button[aria-selected="true"]{background:#fff;color:#1f6b3a;font-weight:700;border-bottom-color:#1f6b3a}
+.brand{display:flex;align-items:center;gap:12px}
+.tag{font-size:12px;font-weight:600;letter-spacing:0;color:#171717;background:#fff;padding:2px 10px;border-radius:99px}
+#screen{padding:20px 18px 24px;min-height:560px}
+.h{font-size:24px;line-height:1.3;margin:0 0 6px;font-weight:700}
+.lead{margin:0 0 16px;color:var(--sub)}
+label.f{display:block;font-weight:700;margin:14px 0 6px}
+label.f .req{color:var(--red);font-size:13px;margin-left:6px}
+input[type=text],textarea{width:100%;font:inherit;font-size:20px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+textarea{font-size:16px;min-height:96px;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--blue)}
+.kari{display:inline-block;font-size:12px;font-weight:700;color:var(--amb);background:var(--ambbg);border-radius:6px;padding:0 6px;margin-right:6px;vertical-align:1px}
+.teian{color:var(--blue);background:var(--bluebg)}
+.small{font-size:13px;color:var(--sub);margin:6px 0 0}
+.note{font-size:14px;border-radius:10px;padding:10px 12px;margin:10px 0 0}
+.note.warn{background:var(--ambbg);color:var(--amb)}
+.note.info{background:var(--bluebg);color:var(--blue)}
+.note.err{background:var(--redbg);color:var(--red)}
+.btns{display:grid;gap:10px;margin-top:20px}
+button{font:inherit;font-weight:700;min-height:52px;border-radius:30px;border:2px solid transparent;cursor:pointer;padding:10px 20px}
+button:disabled{opacity:.35;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.primary{background:var(--ink);color:var(--card)}
+.sec{background:var(--card);border-color:var(--ink);color:var(--ink)}
+.c-ok{background:var(--bluebg);color:var(--blue);border-color:var(--blue)}
+.c-ng{background:var(--redbg);color:var(--red);border-color:var(--red)}
+.c-unk{background:var(--ambbg);color:var(--amb);border-color:var(--amb)}
+.link{background:none;border:none;color:var(--sub);min-height:44px;font-weight:500;text-decoration:underline}
+.bigv{font-family:Arial,"Noto Sans JP",sans-serif;font-size:34px;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin:4px 0 2px;overflow-wrap:anywhere}
+.status{display:flex;align-items:center;gap:8px;font-weight:700;border-radius:10px;padding:10px 12px;margin:12px 0 0}
+.status::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+.s-gray{background:var(--graybg);color:var(--gray)}.s-ok{background:var(--bluebg);color:var(--blue)}.s-ng{background:var(--redbg);color:var(--red)}.s-unk{background:var(--ambbg);color:var(--amb)}
+.sticker{border:2px dashed var(--line);border-radius:14px;padding:12px 14px;margin-top:12px}
+.sticker p{margin:0 0 6px;font-size:14px;font-weight:700}
+.chk{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.chk input{width:24px;height:24px;flex:none;accent-color:var(--blue)}
+.chk .k{color:var(--sub);font-size:14px;width:4.5em;flex:none}
+.chk .v{font-weight:700;font-size:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h2{font-size:18px;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;font-size:14px;padding:6px 14px;border-color:var(--line);background:var(--card);color:var(--ink)}
+.chips button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--card)}
+.hint{margin:12px 0 0;font-size:14px;background:var(--soft);border-radius:10px;padding:10px 12px}
+.hint:empty{display:none}
+#recs{list-style:none;margin:0;padding:0}
+#recs li{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+#recs li:first-child{border-top:0}
+#recs .rv{font-weight:800;font-variant-numeric:tabular-nums}
+#recs .rr{font-variant-numeric:tabular-nums;color:var(--sub);overflow-wrap:anywhere}
+#recs .pill{font-size:12px;font-weight:700;border-radius:99px;padding:2px 10px;white-space:nowrap}
+#mrecs{list-style:none;margin:0;padding:0}
+#mrecs li{padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+#mrecs li:first-child{border-top:0}
+#mrecs .mh{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+#mrecs .mh b{font-variant-numeric:tabular-nums}
+#mrecs .ma{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+#mrecs .ma button{min-height:36px;font-size:13px;padding:0 12px}
+.saveok{margin-top:12px}
+#recs li.new{background:var(--bluebg);border-radius:8px;padding-inline:8px}
+.rules dl{margin:0;display:grid;gap:4px}
+.rules dt{font-weight:700;margin-top:8px}
+.rules dd{margin:0;font-size:14px;color:var(--sub)}
+.rules ul{margin:0;padding-left:1.2em}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr);grid-template-areas:"manual" "cases" "phone" "recs" "rules"}.phone{position:static;border-radius:20px}#screen{min-height:0}}
+</style>
+</head>
+<body>
+
+
+<nav class="modes" aria-label="表示の切り替え"><div class="mseg"><button data-mode="worker">スマホ画面</button><button data-mode="sheet">Excel記録</button><button data-mode="demo">説明つき</button></div></nav>
+<div class="top band"><header>
+  <svg class="logo" viewBox="0 0 70 29.3549" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VANTECH"><path d="M33.5962 0C24.5665 0 17.2293 4.65222 17.2293 10.3962C17.2293 16.1401 24.568 20.7758 33.5962 20.7758C42.6243 20.7758 49.963 16.1281 49.963 10.3962C49.963 4.66424 42.6243 0 33.5962 0ZM33.5962 19.5685C25.6147 19.5685 20.2027 15.4493 20.2027 10.3872C20.2027 5.32498 25.6147 1.20736 33.5962 1.20736C41.5776 1.20736 46.9897 5.30996 46.9897 10.3872C46.9897 15.4644 41.5776 19.5685 33.5962 19.5685Z" fill="white"/><path d="M40.7802 5.2574C40.4484 5.25439 39.9138 5.23937 36.9134 5.23937C36.8383 5.23937 36.7842 5.26941 36.7557 5.32047C36.7302 5.36552 36.6626 5.58777 36.6551 5.65985C36.6521 5.68688 36.6581 5.69589 36.6776 5.69739C37.6958 5.80551 38.4962 5.9737 38.6914 6.28004C38.831 6.49929 38.9181 6.78161 36.4689 10.5088C34.2554 13.8771 33.7674 13.9056 33.5977 13.9056C33.428 13.9056 32.9399 13.8771 30.7264 10.5088C28.2772 6.78161 28.3628 6.49929 28.504 6.28004C28.7007 5.9737 29.4996 5.80551 30.5177 5.69739C30.5372 5.69589 30.5432 5.68688 30.5402 5.65985C30.5327 5.58777 30.4652 5.36552 30.4396 5.32047C30.4096 5.26941 30.357 5.23937 30.2819 5.23937C27.2816 5.23937 26.7455 5.25289 26.4151 5.2574C24.4539 5.27692 24.4013 5.30695 25.2964 6.72755C26.7455 9.03113 28.8058 12.3378 31.5013 16.7798C31.7281 17.1552 31.7161 17.1613 32.2477 17.1613H34.9492C35.4823 17.1613 35.4688 17.1537 35.6955 16.7798C38.3895 12.3363 40.4499 9.02963 41.9005 6.72755C42.7955 5.30545 42.7429 5.27692 40.7817 5.2574H40.7802Z" fill="white"/><path d="M35.0048 7.54146C35.233 7.07894 35.4673 6.52482 35.4883 6.31609C35.4853 6.28756 35.4808 6.26202 35.4688 6.244C35.4628 6.23199 35.4508 6.22148 35.4387 6.21097C35.221 6.09684 34.2719 6.00223 33.7103 5.99022C33.6713 5.99022 33.6322 5.99022 33.5947 5.99022C33.5571 5.99022 33.5196 5.99022 33.482 5.99022C32.9204 6.00223 31.9698 6.09684 31.7521 6.21097C31.7401 6.22148 31.7296 6.23199 31.7221 6.244C31.7116 6.26353 31.7056 6.28906 31.7025 6.31759C31.7236 6.52632 31.9563 7.07894 32.1846 7.54146C32.2702 7.69914 32.3588 7.85531 32.4429 8.00098C32.4954 8.09258 32.5525 8.19019 32.6111 8.2863C32.9474 8.80738 33.458 9.49215 33.5917 9.49816C33.5917 9.49816 33.5932 9.49816 33.5947 9.49816C33.5947 9.49816 33.5962 9.49816 33.5977 9.49816C33.7328 9.49065 34.2419 8.80888 34.5783 8.2878C34.6368 8.18869 34.6939 8.09108 34.748 7.99797C34.8306 7.85381 34.9192 7.69914 35.0033 7.54296L35.0048 7.54146Z" fill="white"/><path d="M21.0271 29.0966C21.2703 29.0966 21.2703 29.0966 21.2703 28.8609V25.6112L25.5712 29.0471C25.6147 29.0801 25.6628 29.0982 25.7198 29.0982H27.1329C27.2901 29.0982 27.3687 29.0196 27.3687 28.8624V24.2267C27.3687 24.0665 27.2901 23.9864 27.1329 23.9864H25.9331C25.6973 23.9864 25.6973 24.0059 25.6973 24.2267V27.4643L21.461 24.0375C21.4175 24.0029 21.3649 23.9849 21.3124 23.9849H19.8347C19.6725 23.9849 19.5915 24.065 19.5915 24.2252V28.8609C19.5915 29.0181 19.6725 29.0966 19.8347 29.0966H21.0286H21.0271Z" fill="white"/><path d="M46.9582 28.8594V28.3038C46.9582 28.068 46.9582 28.065 46.7224 28.065H41.3629V26.9718H46.2058C46.4401 26.9718 46.4491 26.9718 46.4491 26.733V26.1954C46.4491 25.9686 46.4341 25.9566 46.2058 25.9566H41.3629V25.0256H46.6248C46.8591 25.0256 46.8651 25.0256 46.8651 24.7898V24.2237C46.8651 24.0635 46.785 23.9834 46.6248 23.9834H39.8987C39.7396 23.9834 39.66 24.0635 39.66 24.2237V28.8594C39.66 29.0166 39.7396 29.0952 39.8987 29.0952H46.7239C46.8811 29.0952 46.9597 29.0166 46.9597 28.8594H46.9582Z" fill="white"/><path d="M60.8743 23.9834H59.6099C59.4527 23.9834 59.3741 24.0635 59.3741 24.2237V28.8594C59.3741 29.0166 59.4527 29.0952 59.6099 29.0952H60.8743C61.0345 29.0952 61.1146 29.0166 61.1146 28.8594V26.9282H65.4064V28.8594C65.4064 29.0952 65.4019 29.0952 65.6361 29.0952H66.9096C67.0697 29.0952 67.1498 29.0166 67.1498 28.8594V24.2237C67.1498 24.0635 67.0697 23.9834 66.9096 23.9834H65.6361C65.4094 23.9834 65.4064 23.9834 65.4064 24.2237V25.8966H61.1146V24.2237C61.1146 23.9834 61.1086 23.9834 60.8743 23.9834Z" fill="white"/><path d="M32.7027 28.8594C32.7027 29.0952 32.7057 29.0952 32.9429 29.0952H34.2134C34.4506 29.0952 34.4521 29.0952 34.4521 28.8594V25.0091H37.3339C37.5726 25.0091 37.5726 25.0031 37.5726 24.7748V24.2237C37.5726 24.0635 37.493 23.9834 37.3339 23.9834H29.8179C29.6588 23.9834 29.5792 24.0635 29.5792 24.2237V24.7748C29.5792 25.0046 29.5792 25.0091 29.8179 25.0091H32.7027V28.8594Z" fill="white"/><path d="M8.86642 23.9834H7.13498C7.04938 23.9834 6.9803 24.0225 6.93375 24.0885L4.50703 27.2661C4.48751 27.2916 4.44996 27.2916 4.43044 27.2661L2.00372 24.0885C1.95717 24.0225 1.88809 23.9834 1.80249 23.9834H0.0710513C-0.0550903 23.9834 -0.01905 24.0285 0.225725 24.3633C0.470499 24.6997 3.57298 28.96 3.61803 29.0201C3.66308 29.0801 3.68861 29.0952 3.74117 29.0952H5.1933C5.24586 29.0952 5.27138 29.0816 5.31644 29.0201C5.36149 28.96 8.46547 24.6982 8.70874 24.3633C8.95352 24.027 8.98956 23.9834 8.86342 23.9834H8.86642Z" fill="white"/><path d="M17.7609 29.0966H16.0295C15.9439 29.0966 15.8748 29.0576 15.8282 28.9915L13.4015 25.814C13.382 25.7884 13.3444 25.7884 13.3249 25.814L10.8982 28.9915C10.8516 29.0576 10.7826 29.0966 10.697 29.0966H8.96553C8.83939 29.0966 8.87543 29.0516 9.1202 28.7167C9.36498 28.3803 12.4675 24.1201 12.5125 24.06C12.5576 23.9999 12.5831 23.9849 12.6356 23.9849H14.0878C14.1403 23.9849 14.1659 23.9984 14.2109 24.06C14.256 24.1201 17.3599 28.3818 17.6032 28.7167C17.848 29.0531 17.884 29.0966 17.7579 29.0966H17.7609Z" fill="white"/><path d="M57.0675 27.3562H55.8406C55.6935 27.3562 55.686 27.3667 55.6244 27.5003C55.5118 27.7421 55.2805 27.9403 54.9291 28.089C54.5567 28.2512 54.0101 28.3323 53.3148 28.3323C52.4618 28.3323 51.7696 28.1821 51.2545 27.8833C50.78 27.6055 50.5457 27.1895 50.5457 26.6068C50.5457 26.0242 50.78 25.6082 51.2545 25.3304C51.7681 25.0331 52.4618 24.8814 53.3148 24.8814C54.0101 24.8814 54.5567 24.9625 54.9291 25.1247C55.2805 25.2733 55.5118 25.4716 55.6244 25.7133C55.686 25.847 55.6935 25.8575 55.8406 25.8575H57.0675C57.3558 25.8575 57.3874 25.8455 57.2852 25.5166C57.1486 25.0751 56.7912 24.6787 56.1019 24.3468C55.4262 24.0209 54.4831 23.8588 53.2938 23.8588C51.8942 23.8588 50.7785 24.1125 49.9675 24.6066C49.1822 25.0871 48.7857 25.7404 48.7857 26.6068C48.7857 27.4733 49.1822 28.1265 49.9675 28.6071C50.7785 29.1011 51.8942 29.3549 53.2938 29.3549C54.4831 29.3549 55.4262 29.1927 56.1019 28.8669C56.7912 28.535 57.1486 28.1386 57.2852 27.6971C57.3874 27.3682 57.3558 27.3562 57.0675 27.3562Z" fill="white"/><path d="M70 24.925C70 25.4686 69.6051 25.8635 69.0615 25.8635C68.5179 25.8635 68.1229 25.4686 68.1229 24.925C68.1229 24.3814 68.5179 23.9834 69.0615 23.9834C69.6051 23.9834 70 24.3784 70 24.925ZM69.8288 24.925C69.8288 24.473 69.5105 24.1546 69.0615 24.1546C68.6125 24.1546 68.2941 24.473 68.2941 24.925C68.2941 25.377 68.611 25.6923 69.0615 25.6923C69.512 25.6923 69.8288 25.374 69.8288 24.925ZM69.084 24.4114C69.3137 24.4114 69.4789 24.5105 69.4789 24.7177C69.4789 24.8679 69.4099 24.955 69.3002 24.9986L69.5225 25.407H69.2312L69.078 25.0751H68.9458V25.407H68.6906V24.4099H69.0855L69.084 24.4114ZM69.0284 24.8994C69.1411 24.8994 69.2071 24.8559 69.2071 24.7418C69.2071 24.6367 69.1411 24.5841 69.0284 24.5841H68.9443V24.8979H69.0284V24.8994Z" fill="white"/></svg>
+  <h1>V番号を確認する</h1>
+  <p>スマホ用画面の試作です。架空データだけで動きます。テスト公開版です。点検を完了した記録は、この端末のブラウザの中にだけ保存されます（ほかの人とは共有されません）。「仮」「提案」の印は、正式に決まっていない部分です。</p>
+</header></div>
+
+<main class="band wrap">
+  <section class="phone" aria-label="スマホ画面の試作">
+    <div class="bar"><span class="brand"><svg class="logo sm" viewBox="0 0 70 29.3549" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VANTECH"><path d="M33.5962 0C24.5665 0 17.2293 4.65222 17.2293 10.3962C17.2293 16.1401 24.568 20.7758 33.5962 20.7758C42.6243 20.7758 49.963 16.1281 49.963 10.3962C49.963 4.66424 42.6243 0 33.5962 0ZM33.5962 19.5685C25.6147 19.5685 20.2027 15.4493 20.2027 10.3872C20.2027 5.32498 25.6147 1.20736 33.5962 1.20736C41.5776 1.20736 46.9897 5.30996 46.9897 10.3872C46.9897 15.4644 41.5776 19.5685 33.5962 19.5685Z" fill="white"/><path d="M40.7802 5.2574C40.4484 5.25439 39.9138 5.23937 36.9134 5.23937C36.8383 5.23937 36.7842 5.26941 36.7557 5.32047C36.7302 5.36552 36.6626 5.58777 36.6551 5.65985C36.6521 5.68688 36.6581 5.69589 36.6776 5.69739C37.6958 5.80551 38.4962 5.9737 38.6914 6.28004C38.831 6.49929 38.9181 6.78161 36.4689 10.5088C34.2554 13.8771 33.7674 13.9056 33.5977 13.9056C33.428 13.9056 32.9399 13.8771 30.7264 10.5088C28.2772 6.78161 28.3628 6.49929 28.504 6.28004C28.7007 5.9737 29.4996 5.80551 30.5177 5.69739C30.5372 5.69589 30.5432 5.68688 30.5402 5.65985C30.5327 5.58777 30.4652 5.36552 30.4396 5.32047C30.4096 5.26941 30.357 5.23937 30.2819 5.23937C27.2816 5.23937 26.7455 5.25289 26.4151 5.2574C24.4539 5.27692 24.4013 5.30695 25.2964 6.72755C26.7455 9.03113 28.8058 12.3378 31.5013 16.7798C31.7281 17.1552 31.7161 17.1613 32.2477 17.1613H34.9492C35.4823 17.1613 35.4688 17.1537 35.6955 16.7798C38.3895 12.3363 40.4499 9.02963 41.9005 6.72755C42.7955 5.30545 42.7429 5.27692 40.7817 5.2574H40.7802Z" fill="white"/><path d="M35.0048 7.54146C35.233 7.07894 35.4673 6.52482 35.4883 6.31609C35.4853 6.28756 35.4808 6.26202 35.4688 6.244C35.4628 6.23199 35.4508 6.22148 35.4387 6.21097C35.221 6.09684 34.2719 6.00223 33.7103 5.99022C33.6713 5.99022 33.6322 5.99022 33.5947 5.99022C33.5571 5.99022 33.5196 5.99022 33.482 5.99022C32.9204 6.00223 31.9698 6.09684 31.7521 6.21097C31.7401 6.22148 31.7296 6.23199 31.7221 6.244C31.7116 6.26353 31.7056 6.28906 31.7025 6.31759C31.7236 6.52632 31.9563 7.07894 32.1846 7.54146C32.2702 7.69914 32.3588 7.85531 32.4429 8.00098C32.4954 8.09258 32.5525 8.19019 32.6111 8.2863C32.9474 8.80738 33.458 9.49215 33.5917 9.49816C33.5917 9.49816 33.5932 9.49816 33.5947 9.49816C33.5947 9.49816 33.5962 9.49816 33.5977 9.49816C33.7328 9.49065 34.2419 8.80888 34.5783 8.2878C34.6368 8.18869 34.6939 8.09108 34.748 7.99797C34.8306 7.85381 34.9192 7.69914 35.0033 7.54296L35.0048 7.54146Z" fill="white"/><path d="M21.0271 29.0966C21.2703 29.0966 21.2703 29.0966 21.2703 28.8609V25.6112L25.5712 29.0471C25.6147 29.0801 25.6628 29.0982 25.7198 29.0982H27.1329C27.2901 29.0982 27.3687 29.0196 27.3687 28.8624V24.2267C27.3687 24.0665 27.2901 23.9864 27.1329 23.9864H25.9331C25.6973 23.9864 25.6973 24.0059 25.6973 24.2267V27.4643L21.461 24.0375C21.4175 24.0029 21.3649 23.9849 21.3124 23.9849H19.8347C19.6725 23.9849 19.5915 24.065 19.5915 24.2252V28.8609C19.5915 29.0181 19.6725 29.0966 19.8347 29.0966H21.0286H21.0271Z" fill="white"/><path d="M46.9582 28.8594V28.3038C46.9582 28.068 46.9582 28.065 46.7224 28.065H41.3629V26.9718H46.2058C46.4401 26.9718 46.4491 26.9718 46.4491 26.733V26.1954C46.4491 25.9686 46.4341 25.9566 46.2058 25.9566H41.3629V25.0256H46.6248C46.8591 25.0256 46.8651 25.0256 46.8651 24.7898V24.2237C46.8651 24.0635 46.785 23.9834 46.6248 23.9834H39.8987C39.7396 23.9834 39.66 24.0635 39.66 24.2237V28.8594C39.66 29.0166 39.7396 29.0952 39.8987 29.0952H46.7239C46.8811 29.0952 46.9597 29.0166 46.9597 28.8594H46.9582Z" fill="white"/><path d="M60.8743 23.9834H59.6099C59.4527 23.9834 59.3741 24.0635 59.3741 24.2237V28.8594C59.3741 29.0166 59.4527 29.0952 59.6099 29.0952H60.8743C61.0345 29.0952 61.1146 29.0166 61.1146 28.8594V26.9282H65.4064V28.8594C65.4064 29.0952 65.4019 29.0952 65.6361 29.0952H66.9096C67.0697 29.0952 67.1498 29.0166 67.1498 28.8594V24.2237C67.1498 24.0635 67.0697 23.9834 66.9096 23.9834H65.6361C65.4094 23.9834 65.4064 23.9834 65.4064 24.2237V25.8966H61.1146V24.2237C61.1146 23.9834 61.1086 23.9834 60.8743 23.9834Z" fill="white"/><path d="M32.7027 28.8594C32.7027 29.0952 32.7057 29.0952 32.9429 29.0952H34.2134C34.4506 29.0952 34.4521 29.0952 34.4521 28.8594V25.0091H37.3339C37.5726 25.0091 37.5726 25.0031 37.5726 24.7748V24.2237C37.5726 24.0635 37.493 23.9834 37.3339 23.9834H29.8179C29.6588 23.9834 29.5792 24.0635 29.5792 24.2237V24.7748C29.5792 25.0046 29.5792 25.0091 29.8179 25.0091H32.7027V28.8594Z" fill="white"/><path d="M8.86642 23.9834H7.13498C7.04938 23.9834 6.9803 24.0225 6.93375 24.0885L4.50703 27.2661C4.48751 27.2916 4.44996 27.2916 4.43044 27.2661L2.00372 24.0885C1.95717 24.0225 1.88809 23.9834 1.80249 23.9834H0.0710513C-0.0550903 23.9834 -0.01905 24.0285 0.225725 24.3633C0.470499 24.6997 3.57298 28.96 3.61803 29.0201C3.66308 29.0801 3.68861 29.0952 3.74117 29.0952H5.1933C5.24586 29.0952 5.27138 29.0816 5.31644 29.0201C5.36149 28.96 8.46547 24.6982 8.70874 24.3633C8.95352 24.027 8.98956 23.9834 8.86342 23.9834H8.86642Z" fill="white"/><path d="M17.7609 29.0966H16.0295C15.9439 29.0966 15.8748 29.0576 15.8282 28.9915L13.4015 25.814C13.382 25.7884 13.3444 25.7884 13.3249 25.814L10.8982 28.9915C10.8516 29.0576 10.7826 29.0966 10.697 29.0966H8.96553C8.83939 29.0966 8.87543 29.0516 9.1202 28.7167C9.36498 28.3803 12.4675 24.1201 12.5125 24.06C12.5576 23.9999 12.5831 23.9849 12.6356 23.9849H14.0878C14.1403 23.9849 14.1659 23.9984 14.2109 24.06C14.256 24.1201 17.3599 28.3818 17.6032 28.7167C17.848 29.0531 17.884 29.0966 17.7579 29.0966H17.7609Z" fill="white"/><path d="M57.0675 27.3562H55.8406C55.6935 27.3562 55.686 27.3667 55.6244 27.5003C55.5118 27.7421 55.2805 27.9403 54.9291 28.089C54.5567 28.2512 54.0101 28.3323 53.3148 28.3323C52.4618 28.3323 51.7696 28.1821 51.2545 27.8833C50.78 27.6055 50.5457 27.1895 50.5457 26.6068C50.5457 26.0242 50.78 25.6082 51.2545 25.3304C51.7681 25.0331 52.4618 24.8814 53.3148 24.8814C54.0101 24.8814 54.5567 24.9625 54.9291 25.1247C55.2805 25.2733 55.5118 25.4716 55.6244 25.7133C55.686 25.847 55.6935 25.8575 55.8406 25.8575H57.0675C57.3558 25.8575 57.3874 25.8455 57.2852 25.5166C57.1486 25.0751 56.7912 24.6787 56.1019 24.3468C55.4262 24.0209 54.4831 23.8588 53.2938 23.8588C51.8942 23.8588 50.7785 24.1125 49.9675 24.6066C49.1822 25.0871 48.7857 25.7404 48.7857 26.6068C48.7857 27.4733 49.1822 28.1265 49.9675 28.6071C50.7785 29.1011 51.8942 29.3549 53.2938 29.3549C54.4831 29.3549 55.4262 29.1927 56.1019 28.8669C56.7912 28.535 57.1486 28.1386 57.2852 27.6971C57.3874 27.3682 57.3558 27.3562 57.0675 27.3562Z" fill="white"/><path d="M70 24.925C70 25.4686 69.6051 25.8635 69.0615 25.8635C68.5179 25.8635 68.1229 25.4686 68.1229 24.925C68.1229 24.3814 68.5179 23.9834 69.0615 23.9834C69.6051 23.9834 70 24.3784 70 24.925ZM69.8288 24.925C69.8288 24.473 69.5105 24.1546 69.0615 24.1546C68.6125 24.1546 68.2941 24.473 68.2941 24.925C68.2941 25.377 68.611 25.6923 69.0615 25.6923C69.512 25.6923 69.8288 25.374 69.8288 24.925ZM69.084 24.4114C69.3137 24.4114 69.4789 24.5105 69.4789 24.7177C69.4789 24.8679 69.4099 24.955 69.3002 24.9986L69.5225 25.407H69.2312L69.078 25.0751H68.9458V25.407H68.6906V24.4099H69.0855L69.084 24.4114ZM69.0284 24.8994C69.1411 24.8994 69.2071 24.8559 69.2071 24.7418C69.2071 24.6367 69.1411 24.5841 69.0284 24.5841H68.9443V24.8979H69.0284V24.8994Z" fill="white"/></svg><span>店舗点検ナビ</span></span><span class="tag">試作・架空データ</span></div>
+    <div id="screen"></div>
+  </section>
+
+  <div class="panel manual" id="manual">
+    <h2>作業マニュアル：点検の始め方</h2>
+    <p class="small" style="margin:0 0 12px">点検の前に毎回行います。店舗の方向けの手順です。</p>
+    <ol>
+      <li>運転席のステッカーで、V番号を確認します。</li>
+      <li>スマホにV番号を入力し、「受付番号の入力へ」を押します。</li>
+      <li>受付番号を入力し、「点検へ進む」を押します。</li>
+      <li>「この受付番号はすでに使われています」と表示された場合は、受付番号を見直してください。</li>
+      <li>FileMakerへの入力は、点検の入力がすべて終わってから行います。</li>
+    </ol>
+    <p class="help">困ったときは、自分で判断せず、店長に相談してください。</p>
+  </div>
+
+  <div class="panel cases">
+    <h2>試作で確認するケース</h2>
+    <div class="chips" id="cases"></div>
+    <p class="hint" id="hint"></p>
+    <div class="btns" style="margin-top:12px"><button class="sec" id="reset">記録も含めて最初に戻す</button></div>
+  </div>
+
+  <div class="panel recs">
+    <h2>このページ内の記録（架空）</h2>
+    <ul id="recs"></ul>
+    <p class="small">同じV番号でも、受付番号が違えば別の行として残ります。上書きはしません。</p>
+    <h2 style="margin-top:24px">マスターデータ（保存された点検記録）</h2>
+    <p class="small" style="margin:0 0 8px">点検の入力を完了すると自動で保存されます。テスト公開版では、この端末のブラウザの中に保存されます（架空データのみ）。</p>
+    <p class="small" id="mstate" role="status">読み込み中…</p>
+    <ul id="mrecs"></ul>
+    <div class="btns" style="margin-top:12px"><button class="sec" id="mxl" disabled>すべての記録をExcelで書き出す</button><p class="small" id="mmsg" style="margin:0"></p></div>
+  </div>
+
+  <div class="panel rules">
+    <h2>決まっていること・仮のこと</h2>
+    <dl>
+      <dt>確定</dt>
+      <dd><ul>
+        <li>V番号は半角英数字。全角は半角に、英字は大文字に直す</li>
+        <li>V番号は運転席のステッカーで確認する</li>
+        <li>車両情報との照合（車種・色の確認）は当面行わない</li>
+        <li>受付番号は必須。重複したら警告を出して進めない</li>
+        <li>FileMakerへの手入力は、点検の入力が完了してから</li>
+        <li>点検の入力を完了すると、マスターデータに自動で保存する（試作では、この試作の中に保存）</li>
+      </ul></dd>
+      <dt><span class="kari">仮</span>ダミーの形式（合わなくても注意だけ）</dt>
+      <dd><ul>
+        <li>V番号：英大文字1字＋数字6桁（例 V000123）</li>
+        <li>受付番号：R-年月日-連番3桁（例 R-20261204-001）、店舗でその日の1件目から採番</li>
+      </ul></dd>
+      <dt><span class="kari teian">提案</span>おまかせいただいた点</dt>
+      <dd><ul>
+        <li>受付番号が重複したときの下書きは担当者が作り、店長（または責任者）が確定または削除する。理由は必須</li>
+      </ul></dd>
+      <dt>未決</dt>
+      <dd><ul>
+        <li>V番号の正式な桁数、受付番号の正式な形式と採番元</li>
+        <li>店長が下書きを確定・削除する画面（この試作には含みません）</li>
+        <li>本番のマスターデータの保存先（試作内／Drive上のExcel／FileMaker）。今の保存状態は「下書き」、確定は店長の操作を想定</li>
+        <li>点検マニュアルは167ページ版（VSS-MNT-001 Rev.1.0）を使っています。技術承認と配布承認はまだ確認できていません</li>
+        <li>項目番号はリストの34項目にそろえました（マニュアルの13の2章は1枚に、26と表記された3章は26・27・28）。正式な採番は技術側の確認待ちです</li>
+        <li>判定区分はOK／要調整／要修理・交換／対象外／未実施／判定保留に統一し、重大な異常は別に記録します（引き継ぎメモの案。区分名は技術側の確定待ち）</li>
+        <li>トルク・電圧などの数値は一般値として色を付けています。車種別の基準は未確認です</li>
+        <li>PDFから文字を取り出したため、本文の「・」が抜けている箇所があります</li>
+        <li>リスト項目25の「別紙④ 冷蔵庫チェックシート」はフォルダにありません</li>
+      </ul></dd>
+    </dl>
+  </div>
+</main>
+
+<section class="band sheetv" id="sheetv" aria-label="点検記録DB（Excel）">
+  <div class="sheethead">
+    <div><h2>点検記録DB（自動記入）</h2><p class="small" style="margin:2px 0 0">この端末で点検を完了すると、1件ずつ自動で追加されます。テスト公開版のため、記録はこの端末の中だけにあり、ほかの人とは共有されません。架空データです。</p></div>
+    <div class="shbtns"><button class="primary" id="sxl" disabled>Excelファイルをダウンロード</button><span class="small" id="smsg" role="status"></span></div>
+  </div>
+  <div class="xl">
+    <div class="xlbar"><span class="fx">fx</span><span id="xlcell">A1</span></div>
+    <div class="xlgrid" id="xlgrid" tabindex="0"></div>
+    <div class="xltabs" role="tablist"><button role="tab" data-sh="0" aria-selected="true">点検記録</button><button role="tab" data-sh="1" aria-selected="false">点検明細</button></div>
+  </div>
+  <p class="small" id="sstate">読み込み中…</p>
+</section>
+
+<div id="report" hidden><div class="rbar"><button class="sec" id="rclose">閉じる</button><div class="rtabs" role="tablist"><button role="tab" id="tRep" aria-selected="true">作業レポート</button><button role="tab" id="tMan" aria-selected="false">お客様説明マニュアル</button></div><button class="sec" id="rprint">印刷</button><button class="primary" id="rxl">Excelで書き出す</button><button class="sec" id="rcopy">表示中の文書をコピー</button><span class="small" id="rmsg"></span></div><div class="rdoc" id="rbody"></div></div>
+<script src="vendor/xlsx.full.min.js"></script>
+<script>
+/* テスト公開版: claude.ai の外で動かすための代わりの仕組み。記録はこの端末のブラウザにだけ保存されます。 */
+(function(){
+  const KEY='tenkenNaviRecords';const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}');}catch(e){return {};}};
+  const save=o=>{try{localStorage.setItem(KEY,JSON.stringify(o));return true;}catch(e){return false;}};
+  const subs=[];const snap=()=>{const o=load();const docs=Object.entries(o).map(([id,v])=>({id,exists:true,data:()=>JSON.parse(JSON.stringify(v))})).sort((a,b)=>String(a.data().保存日時)<String(b.data().保存日時)?1:-1);return {docs,size:docs.length,empty:!docs.length};};
+  const fire=()=>{const s=snap();subs.forEach(f=>f(s));};
+  window.addEventListener('storage',e=>{if(e.key===KEY)fire();});
+  const col={doc:id=>({id,get:async()=>{const o=load();return {id,exists:!!o[id],data:()=>o[id]};},
+      set:async d=>{const o=load();o[id]=d;if(!save(o))throw{code:'unavailable'};fire();},
+      update:async d=>{const o=load();if(!o[id])throw{code:'invalid_argument'};Object.assign(o[id],d);save(o);fire();},
+      delete:async()=>{const o=load();delete o[id];save(o);fire();}}),
+    orderBy:()=>({onSnapshot:(f)=>{subs.push(f);setTimeout(()=>f(snap()),0);return()=>{};}})};
+  const downloads={save:async({filename,data})=>{const blob=data instanceof Blob?data:new Blob([data],{type:filename.endsWith('.xlsx')?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'application/octet-stream'});
+      filename=filename.replace('点検記録DB_','tenken_db_').replace('点検記録_','tenken_').replace(/[^\x20-\x7e]/g,'_');const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);return {status:'saved'};}};
+  window.claude={use:async n=>n==='db'?{collection:()=>col}:n==='downloads'?downloads:null};
+})();
+</script>
+<script>
+{
+const pad=n=>String(n).padStart(2,'0');
+const MODES=['worker','sheet','demo'];
+const setMode=(m,save)=>{if(!MODES.includes(m))m='demo';MODES.forEach(x=>document.body.classList.toggle(x,x===m));document.querySelectorAll('.mseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));if(save){try{localStorage.setItem('vcMode2',m);}catch(e){}}window.scrollTo(0,0);};
+{const h=(location.hash||'').slice(1);let m=null;try{m=localStorage.getItem('vcMode2');}catch(e){}setMode(MODES.includes(h)?h:m||(matchMedia('(max-width:760px)').matches?'worker':'demo'),false);}
+document.querySelectorAll('.mseg button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode,true));
+const d=new Date();
+const ymd=`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+const VEH={V000123:{model:'車種サンプルA',color:'白'},V000456:{model:'車種サンプルB',color:'黒'},V000789:{model:'車種サンプルC',color:'シルバー'}};
+const SEED=[{v:'V000123',r:'R-20261203-001',st:'done',at:'12/3 10:12'}];
+let DATA=null;fetch('items.json').then(r=>r.json()).then(d=>{DATA=d;}).catch(()=>{});
+const NUM=/(\d+(?:\.\d+)?\s*(?:[〜~‒\-–]\s*\d+(?:\.\d+)?\s*)?(?:Nm|V|A|℃|％|%))/g;
+const hasNum=it=>it.s.some(x=>x.l.some(t=>{NUM.lastIndex=0;return NUM.test(t);}));
+const mk=t=>esc(t).replace(NUM,'<mark class="num">$1</mark>');
+const lines=a=>'<div class="lines">'+a.map(t=>t.replace(/^[・･]\s*/,'')).map(t=>`<p class="${/^(《|【|■|▼|[①-⑳]|\d）|ポイント|使用工具|必要工具|手順|※)/.test(t)||/[：:]$/.test(t)?'sh':''}">${mk(t)}</p>`).join('')+'</div>';
+const UNI=['OK','要調整','要修理・交換','対象外','未実施','判定保留'],NEEDR=['対象外','未実施','判定保留'],DONE=r=>r&&!['未実施','判定保留'].includes(r);
+const pillC=(r,c)=>c||r==='要修理・交換'?'s-ng':r==='OK'?'s-ok':r==='対象外'?'s-gray':'s-unk';
+const judg=c=>{const m=c&&c.h.match(/[（(]([^）)]+)[）)]/);const o=m?m[1].split(/\s*[\/／]\s*/).map(x=>x.trim()).filter(Boolean):[];return o.length>1?o:['OK','要調整','要交換'];};
+const ST={fin:['点検完了','s-ok'],done:['点検へ進んだ（確定）','s-ok'],ng:['下書き：不一致','s-ng'],unk:['下書き：確認できない','s-unk'],none:['下書き：該当なし','s-gray'],dup:['下書き：受付番号重複','s-gray']};
+const CASES=[
+ {id:'ok',label:'通常の流れ',v:'V000456',r:`R-${ymd}-002`,hint:'V番号を入れて「受付番号の入力へ」→ 受付番号を確かめて「点検へ進む」→ 点検メニューへ。'},
+ {id:'empty',label:'空欄',v:'',hint:'V番号が空のあいだは「受付番号の入力へ」を押せないことを確認します。'},
+ {id:'second',label:'別の受付番号で2回目',v:'V000123',r:`R-${ymd}-001`,hint:'V000123 には前日の記録（R-20261203-001）があります。今日の受付番号で進めると、前日の記録を残したまま2行目が増えることを確認します。'},
+ {id:'dup',label:'受付番号の重複',v:'V000123',r:'R-20261203-001',hint:'前日と同じ受付番号を入れて「点検へ進む」を押すと、警告が出て進めないことを確認します。'},
+ {id:'zen',label:'全角で入力',v:'ｖ０００１２３',hint:'全角・小文字で入っています。半角・大文字の V000123 として扱われることを確認します。'}
+];
+let recs,S,preset=null,lastNew=-1;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.normalize('NFKC').trim().toUpperCase();
+const vOk=s=>/^[A-Z][0-9]{6}$/.test(s);
+const rOk=s=>/^R-\d{8}-\d{3}$/.test(s);
+const now=()=>`${d.getMonth()+1}/${d.getDate()} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
+
+function renderRecs(){
+  $('recs').innerHTML=recs.map((x,i)=>`<li class="${i===lastNew?'new':''}"><span class="rv">${esc(x.v)}</span><span class="rr">${x.r?esc(x.r):'受付番号なし'} ・ ${esc(x.at)}</span><span class="pill ${ST[x.st][1]}">${ST[x.st][0]}</span></li>`).join('');
+}
+function go(step,extra){Object.assign(S,extra||{});S.step=step;render();}
+
+function render(){
+  const sc=$('screen');
+  if(S.step==='input'){
+    sc.innerHTML=`<h2 class="h">V番号を確認する</h2><p class="lead">お客様の車両のV番号を入力してください。</p>
+    <label class="f" for="vin">V番号<span class="req">必須</span></label>
+    <input type="text" id="vin" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例 V000123" value="${esc(S.raw||'')}">
+    <p class="small"><span class="kari">仮</span>形式：英大文字1字＋数字6桁（例 V000123）。正式な桁数は未確定です。</p>
+    <div id="vnote"></div>
+    <div class="btns"><button class="primary" id="show">受付番号の入力へ</button></div>`;
+    const inp=$('vin'),upd=()=>{S.raw=inp.value;const n=norm(inp.value);$('show').disabled=!n;let h='';
+      if(n&&n!==inp.value.trim())h+=`<p class="note info">「${esc(n)}」として扱います（全角は半角に、英字は大文字に直します）。</p>`;
+      if(n&&!vOk(n))h+=`<p class="note warn">形式が仮ルールと違います。このまま進めることはできます。</p>`;
+      $('vnote').innerHTML=h;};
+    inp.oninput=upd;inp.onblur=()=>{const n=norm(inp.value);if(n!==inp.value){inp.value=n;}upd();};upd();
+    $('show').onclick=()=>{const n=norm(inp.value);if(!n)return;S.v=n;S.raw=n;go('ok',{r:preset&&preset.r||'',dupHit:null});};
+  }
+  else if(S.step==='none'){
+    sc.innerHTML=`<div class="status s-gray">該当なし：点検へ進めません</div><div class="bigv">${esc(S.v)}</div>
+    <p>該当する車両情報が見つかりません。入力を見直すか、下書き保存してください。</p>
+    <div class="btns"><button class="primary" id="back">入力を見直す</button><button class="sec" id="todraft">下書き保存へ</button></div>`;
+    $('back').onclick=()=>go('input');$('todraft').onclick=()=>go('draft',{kind:'none',r:''});
+  }
+  else if(S.step==='match'){
+    const veh=VEH[S.v],items=[['V番号',S.v],['車種',veh.model],['色',veh.color]];
+    sc.innerHTML=`<h2 class="h">車両情報と照合してください</h2><p class="lead">運転席のステッカーと見比べてください。</p>
+    <div class="bigv">${esc(S.v)}</div>
+    <div class="sticker"><p>一致している項目にチェック</p>${items.map((it,i)=>`<label class="chk"><input type="checkbox" data-i="${i}"><span class="k">${it[0]}</span><span class="v">${esc(it[1])}</span></label>`).join('')}</div>
+    <p class="small"><span class="kari teian">提案</span>照合項目はV番号・車種・色。3つともチェックすると「一致している」を選べます。</p>
+    <div class="status s-gray">未確認：点検へ進めません</div>
+    <div class="btns"><button class="c-ok" id="cok" disabled>一致している</button><button class="c-ng" id="cng">一致していない</button><button class="c-unk" id="cunk">確認できない</button><button class="link" id="back">V番号の入力に戻る</button></div>`;
+    const boxes=[...sc.querySelectorAll('.chk input')];
+    boxes.forEach(b=>b.onchange=()=>{$('cok').disabled=!boxes.every(x=>x.checked);});
+    $('cok').onclick=()=>go('ok',{r:preset&&preset.r||'',dupHit:null});
+    $('cng').onclick=()=>go('draft',{kind:'ng',r:''});
+    $('cunk').onclick=()=>go('draft',{kind:'unk',r:''});
+    $('back').onclick=()=>go('input');
+  }
+  else if(S.step==='ok'){
+    const dup=S.dupHit;
+    sc.innerHTML=`<p class="small" style="margin:0">V番号</p><div class="bigv">${esc(S.v)}</div>
+    <label class="f" for="rno">受付番号<span class="req">必須</span></label>
+    <input type="text" id="rno" autocomplete="off" spellcheck="false" placeholder="例 R-${ymd}-001" value="${esc(S.r||'')}">
+    <p class="small"><span class="kari">仮</span>形式：R-年月日-連番3桁。店舗でその日の1件目から採番します。</p>
+    <div id="rnote"></div>
+    <p class="note info">同じ車両でも、受付番号ごとに別の記録になります。前回の記録は上書きされません。</p>
+    ${dup?`<div class="note err" role="alert"><strong>この受付番号はすでに使われています。</strong><br>別の回の点検ではないか確認してください。<br><span style="font-size:13px">使用済み：${esc(dup.v)} ／ ${esc(dup.r)} ／ ${esc(dup.at)}</span></div>
+      <div class="btns"><button class="primary" id="fix">受付番号を見直す</button><button class="sec" id="dupdraft">下書きとして保存</button></div>`
+     :`<div class="btns"><button class="primary" id="go">点検へ進む</button><button class="link" id="back">V番号の入力に戻る</button></div>`}`;
+    const inp=$('rno'),upd=()=>{S.r=inp.value;const n=norm(inp.value);if($('go'))$('go').disabled=!n;
+      $('rnote').innerHTML=n&&!rOk(n)?`<p class="note warn">形式が仮ルールと違います。このまま進めることはできます。</p>`:'';};
+    inp.oninput=()=>{if(S.dupHit){S.dupHit=null;S.r=inp.value;render();const i=$('rno');i.focus();i.setSelectionRange(i.value.length,i.value.length);return;}upd();};
+    inp.onblur=()=>{const n=norm(inp.value);if(n!==inp.value)inp.value=n;upd();};upd();
+    if(dup){$('fix').onclick=()=>{S.dupHit=null;render();$('rno').select();};$('dupdraft').onclick=()=>go('draft',{kind:'dup'});}
+    else{$('back').onclick=()=>go('input');$('go').onclick=()=>{const n=norm(inp.value);if(!n)return;S.r=n;
+      const hit=recs.find(x=>x.r===n)||MREC.map(m=>({v:m.V番号,r:m.受付番号,at:'マスターデータ '+m.点検日})).find(x=>x.r===n);if(hit){S.dupHit=hit;render();return;}
+      recs.push({v:S.v,r:n,st:'done',at:now()});lastNew=recs.length-1;S.recIdx=lastNew;renderRecs();go('doneok');};}
+  }
+  else if(S.step==='draft'){
+    const lab={ng:['s-ng','不一致：確定不可（下書き）'],unk:['s-unk','未確認：確定不可（下書き）'],none:['s-gray','該当なし：確定不可（下書き）'],dup:['s-gray','受付番号重複：確定不可（下書き）']}[S.kind];
+    sc.innerHTML=`<div class="status ${lab[0]}">${lab[1]}</div><div class="bigv">${esc(S.v)}</div>${S.r?`<p class="small">受付番号：${esc(S.r)}</p>`:''}
+    <p>確定できません。下書きとして保存します。</p>
+    <label class="f" for="why">理由<span class="req">必須</span></label>
+    <textarea id="why" placeholder="例：ステッカーの色の表記が登録と違う（架空）">${esc(S.why||'')}</textarea>
+    <div id="werr"></div>
+    <p class="small"><span class="kari teian">提案</span>下書きは店長（または責任者）が確認し、確定または削除します。</p>
+    <div class="btns"><button class="primary" id="save">下書き保存</button><button class="link" id="back">前の画面に戻る</button></div>`;
+    $('why').oninput=e=>{S.why=e.target.value;if(e.target.value.trim())$('werr').innerHTML='';};
+    $('save').onclick=()=>{if(!$('why').value.trim()){$('werr').innerHTML='<p class="note err" role="alert">理由を入力してください。</p>';$('why').focus();return;}
+      recs.push({v:S.v,r:S.kind==='dup'?'':S.r,st:S.kind,at:now()});lastNew=recs.length-1;renderRecs();go('donedraft');};
+    $('back').onclick=()=>go(S.kind==='none'?'none':S.kind==='dup'?'ok':'match');
+  }
+  else if(S.step==='doneok'){
+    const n=recs.filter(x=>x.v===S.v).length;
+    sc.innerHTML=`<div class="status s-ok">確定しました</div><h2 class="h" style="margin-top:12px">点検へ進みます</h2>
+    <p>受付番号 <strong>${esc(S.r)}</strong> の点検として記録しました。${n>1?`このV番号の記録は${n}件になり、前の記録はそのまま残っています。`:''}</p>
+    <p class="note warn">FileMakerへの手入力は、点検の入力が完了してから行ってください。</p>
+    <div class="btns"><button class="primary" id="tomenu">点検メニューを選ぶ</button></div>`;
+    $('tomenu').onclick=()=>go('menu');
+  }
+  else if(S.step==='menu'){
+    sc.innerHTML=`<p class="small">${esc(S.v)} ／ ${esc(S.r)}</p><h2 class="h">点検メニューを選ぶ</h2>
+    <p class="lead">今回行う点検を選んでください。</p>
+    <div class="mlist"><button class="mbtn" id="m0"><span>定期点検（架装部分）<small>点検項目 ${DATA?DATA.items.length:34}件 ／ 推奨：年1回以上。過酷使用は半年〜1年以内</small></span><span aria-hidden="true">›</span></button></div>
+    <p class="small">出典：定期点検リスト（2026/03/07）・定期点検マニュアル VSS-MNT-001 Rev.1.0（2025/12/25、167ページ版）。ベース車両の機関・下回り整備は対象外です。</p>`;
+    $('m0').onclick=()=>{if(!DATA){sc.insertAdjacentHTML('beforeend','<p class="note err">点検データを読み込めませんでした。再読み込みしてください。</p>');return;}go('pre',{res:{},memo:{},crit:{}});};
+  }
+  else if(S.step==='pre'){
+    sc.innerHTML=`<p class="small">${esc(S.v)} ／ ${esc(S.r)}</p><h2 class="h">点検を始める前に</h2>
+    ${DATA.pre.map((x,i)=>`<details class="work" ${i===1?'open':''}><summary><span class="no">${i+1}</span><span>${esc(x.h)}</span></summary><div class="body">${lines(x.l)}</div></details>`).join('')}
+    <div class="btns"><button class="primary" id="startl">確認して点検を始める</button><button class="link" id="back">メニューに戻る</button></div>`;
+    $('startl').onclick=()=>go('list');$('back').onclick=()=>go('menu');
+  }
+  else if(S.step==='list'){
+    const its=DATA.items,n=its.filter(it=>DONE(S.res[it.no])).length,rest=its.filter(it=>!DONE(S.res[it.no])),cr=its.filter(it=>S.crit[it.no]),ok=!rest.length&&!cr.length;
+    sc.innerHTML=`<p class="small">${esc(S.v)} ／ ${esc(S.r)}</p><h2 class="h">定期点検リスト</h2>
+    <div class="prog"><i style="width:${n/its.length*100}%"></i></div><p class="small" style="margin:0">判定済み ${n} / ${its.length} 項目 ／ 残件 ${rest.length} ／ 重大な異常 ${cr.length}</p>
+    ${cr.length?`<p class="note err">重大な異常が登録されています。作業を中断し、上長とVSS本部へ報告してください。解除されるまで点検は完了できません。</p>`:''}
+    <ul class="ilist">${its.map(it=>{const r=S.res[it.no],c=S.crit[it.no];return `<li><button data-no="${it.no}"><span class="no">${it.no}</span><span class="it">${esc(it.t)}</span><span class="pill ${r||c?pillC(r,c):'s-gray'}">${c?'重大':r?esc(r):'未'}</span></button></li>`}).join('')}</ul>
+    <div class="btns"><button class="primary" id="fin" ${ok?'':'disabled'}>点検の入力を完了する</button>${ok?'':`<p class="small" style="margin:0">未判定・未実施・判定保留・重大な異常が残っていると完了できません。</p>`}<button class="link" id="allok">試作用：未判定の項目をすべてOKにする</button></div>`;
+    sc.querySelectorAll('.ilist button').forEach(b=>b.onclick=()=>go('item',{cur:+b.dataset.no}));
+    $('allok').onclick=()=>{its.forEach(it=>{if(!S.res[it.no])S.res[it.no]='OK';});render();};
+    $('fin').onclick=()=>{if(S.recIdx>=0){recs[S.recIdx].st='fin';lastNew=S.recIdx;renderRecs();}go('finish');};
+  }
+  else if(S.step==='item'){
+    const it=DATA.items.find(x=>x.no===S.cur),sec=k=>it.s.filter(x=>x.h.includes(k)),crit=it.s.find(x=>x.h.includes('点検基準')),opts=judg(crit);
+    const ab=sec('異常時'),cm=it.s.filter(x=>/説明/.test(x.h)),rest=it.s.filter(x=>!ab.includes(x)&&!cm.includes(x));
+    sc.innerHTML=`<p class="small">${esc(S.v)} ／ 項目 ${it.no} / ${DATA.items.length}${{13:'（マニュアルでは項目13が2章：端子と充電システム。1枚にまとめています）',27:'（マニュアルでは「項目26」と表記。リストに合わせて27）',28:'（マニュアルでは「項目26」と表記。リストに合わせて28）'}[it.no]||''}</p><h2 class="h" style="font-size:20px">${esc(it.t)}</h2>
+    ${hasNum(it)?'<p class="note warn"><span class="kari">仮</span>この項目の<mark class="num">数値</mark>（トルク・電圧など）は一般値です。車種・年式・装備別の基準が確認できるまでは参考値として扱ってください。</p>':''}
+    ${it.no===25?'<p class="note warn">リストでは「別紙④ 冷蔵庫 庫内冷却性能チェックシート」も使います（別紙はフォルダにありません）。</p>':''}
+    ${ab.map(x=>`<div class="caution"><b>注意事項：${esc(x.h)}</b>${lines(x.l)}</div>`).join('')}
+    ${rest.map(x=>`<details class="work" ${/方法/.test(x.h)?'open':''}><summary><span>${esc(x.h)}</span></summary><div class="body">${lines(x.l)}</div></details>`).join('')}
+    ${cm.map(x=>`<details class="work"><summary><span>お客様への説明：${esc(x.h)}</span></summary><div class="body">${lines(x.l)}</div></details>`).join('')}
+    <p class="f" style="font-weight:700;margin:18px 0 6px">判定<span class="req" style="color:var(--red);font-size:13px;margin-left:6px">必須</span></p>
+    <div class="jud">${UNI.map(o=>`<button class="${S.res[it.no]===o?'on':''}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+    <p class="small"><span class="kari">仮</span>判定区分は全項目共通にしています（技術側の確定待ち）。この項目のマニュアル上の区分：${esc(opts.join('／'))}</p>
+    <label class="chk" style="border:0"><input type="checkbox" id="crit" ${S.crit[it.no]?'checked':''}><span class="v" style="font-size:16px;color:var(--red)">重大な異常あり（作業を中断して報告）</span></label>
+    ${S.crit[it.no]?`<div class="note err" role="alert"><b>作業を中断してください</b>${lines(DATA.pre[1].l)}</div>`:''}
+    <label class="f" for="memo">備考（不具合の詳細など）${NEEDR.includes(S.res[it.no])?'<span class="req" style="color:var(--red);font-size:13px;margin-left:6px">理由は必須</span>':''}</label><textarea id="memo">${esc(S.memo[it.no]||'')}</textarea>
+    <p class="small">写真記録はこの試作には含みません。</p>
+    <div class="btns"><button class="primary" id="nx" ${S.res[it.no]&&(!NEEDR.includes(S.res[it.no])||(S.memo[it.no]||'').trim())?'':'disabled'}>${it.no<DATA.items.length?'判定して次の項目へ':'判定して一覧へ'}</button><button class="link" id="back">一覧に戻る</button></div>`;
+    sc.querySelectorAll('.jud button').forEach(b=>b.onclick=()=>{S.res[it.no]=b.dataset.o;S.memo[it.no]=$('memo').value;const y=window.scrollY;render();window.scrollTo(0,y);});
+    $('memo').oninput=e=>{S.memo[it.no]=e.target.value;$('nx').disabled=!(S.res[it.no]&&(!NEEDR.includes(S.res[it.no])||e.target.value.trim()));};
+    $('crit').onchange=e=>{S.crit[it.no]=e.target.checked;S.memo[it.no]=$('memo').value;const y=window.scrollY;render();window.scrollTo(0,y);};
+    $('nx').onclick=()=>{const nx=DATA.items.find(x=>x.no>it.no&&!DONE(S.res[x.no]));nx?go('item',{cur:nx.no}):go('list');window.scrollTo(0,0);};
+    $('back').onclick=()=>go('list');
+  }
+  else if(S.step==='finish'){
+    const its=DATA.items,cnt=UNI.map(u=>[u,its.filter(it=>S.res[it.no]===u).length]).filter(x=>x[1]),ng=its.filter(it=>S.res[it.no]!=='OK');
+    const cm=CM;
+    const adv=ng.filter(it=>['要調整','要修理・交換'].includes(S.res[it.no]));
+    const NEXT='次回の点検は、前回の点検から原則1年以内が目安です。長期旅・冬季・高温環境での使用が多い場合は、半年〜1年以内の点検をおすすめします。';
+    const GEN='この点検はキャンピングカーの架装設備が対象です。車検や法定点検とは別です。追加整備が必要な場合は、作業前に内容と費用をご説明します。';
+    const txt=[`【点検結果】${S.v}／受付番号 ${S.r}`,...cnt.map(c=>`${c[0]}：${c[1]}項目`),...ng.map(it=>`項目${it.no} ${it.t}：${S.res[it.no]}${S.memo[it.no]?'（'+S.memo[it.no]+'）':''}`),'',`【お客様へのアドバイス】`,...adv.flatMap(it=>[`■ ${it.t}`,...cm(it)]),NEXT,GEN].join('\n');
+    sc.innerHTML=`<div class="status s-ok">点検の入力が完了しました</div>
+    <p class="note info saveok" id="svst" role="status">${esc(saveText())}</p>
+    <h2 class="h" style="margin-top:12px">点検結果</h2>
+    <p class="small" style="margin:0">${esc(S.v)} ／ 受付番号 ${esc(S.r)} ／ 定期点検（架装部分）</p>
+    <div class="tally">${cnt.map(c=>`<div class="${pillC(c[0])}"><b>${c[1]}</b><span>${esc(c[0])}</span></div>`).join('')}</div>
+    ${ng.length?`<ul class="res">${ng.map(it=>`<li><span class="pill ${pillC(S.res[it.no])}">${esc(S.res[it.no])}</span><span><b>項目${it.no}</b> ${esc(it.t)}${S.memo[it.no]?`<br><span class="small">${esc(S.memo[it.no])}</span>`:''}</span></li>`).join('')}</ul>`:'<p>全項目OKでした。</p>'}
+    <details class="work"><summary><span>全34項目の結果を見る</span></summary><div class="body"><ul class="res">${its.map(it=>`<li><span class="pill ${pillC(S.res[it.no])}">${esc(S.res[it.no])}</span><span>${it.no}. ${esc(it.t)}</span></li>`).join('')}</ul></div></details>
+    <h2 class="h" style="margin-top:24px">お客様へのアドバイス</h2>
+    <p class="small" style="margin:0 0 8px">マニュアルの「お客様説明用コメント」をもとにしています。写真があれば見せながら説明してください。</p>
+    ${adv.length?adv.map(it=>`<div class="adv"><b>${esc(it.t)}（${esc(S.res[it.no])}）</b>${cm(it).map(t=>`<p>${esc(t)}</p>`).join('')}</div>`).join(''):'<div class="adv"><b>今回の点検では、調整や交換が必要な箇所はありませんでした。</b></div>'}
+    <div class="adv"><b>次回の点検時期</b><p>${esc(NEXT)}</p><p class="small">出典：マニュアル 1-3 点検頻度。新車の初回時期（納車後5〜6か月目安）は引き継ぎメモの案内方針で、正式配布前です。</p></div>
+    <div class="adv"><b>点検の範囲について <span class="kari">承認前</span></b><p>${esc(GEN)}</p></div>
+    <details class="work"><summary><span>引き渡し時の説明の流れ（マニュアル 2-4）</span></summary><div class="body">${lines(['点検結果（判定）の説明','補修または交換が必要な箇所は、写真を用いて説明','予防整備の提案（腐食対策、部品更新等）','次回推奨点検時期の案内','使用上の注意点および簡易アドバイス','すべての説明が完了したことを確認してから引き渡す'])}</div></details>
+    <h2 class="h" style="margin-top:24px">作業レポート</h2>
+    <label class="f" for="staff">担当者名（レポートに載ります）</label><input type="text" id="staff" autocomplete="off" placeholder="例 山田（架空）" value="${esc(S.staff||'')}" style="font-size:18px">
+    <div class="btns"><button class="primary" id="rep">作業レポートを表示</button><button class="sec" id="man">お客様説明マニュアルを表示</button><button class="sec" id="copy">結果とアドバイスをコピー</button><button class="sec" id="xl">Excelで書き出す</button><p class="small" id="cpmsg" style="margin:0"></p></div>
+    <p class="note info">点検の入力が完了したので、FileMakerへ手入力してください。</p>
+    <div class="btns"><button class="primary" id="next">次の車両を確認する</button></div>`;
+    
+    $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);$('cpmsg').textContent='コピーしました。';}catch(e){$('cpmsg').textContent='コピーできませんでした。画面の文章を選んでコピーしてください。';}};
+    $('staff').oninput=e=>{S.staff=e.target.value;};$('staff').onchange=()=>{if(S.saved&&MDB)MDB.collection('records').doc(docId(S.r)).update({担当者:S.staff||''}).catch(()=>{});};
+    if(!S.saved&&!S.saving)autoSave();
+    $('rep').onclick=()=>openReport(its,cnt,adv,cm,NEXT,GEN,'rep');$('man').onclick=()=>openReport(its,cnt,adv,cm,NEXT,GEN,'man');
+    $('xl').onclick=()=>exportXlsx($('cpmsg'));
+    $('next').onclick=start;
+  }
+  else if(S.step==='donedraft'){
+    sc.innerHTML=`<div class="status s-gray">下書きを保存しました</div><h2 class="h" style="margin-top:12px">点検へは進めません</h2>
+    <p>店長（または責任者）が内容を確認し、確定または削除します。<span class="kari teian">提案</span></p>
+    <p class="note warn">FileMakerへの入力はまだ行わないでください。点検の入力が完了してから手入力します。</p>
+    <div class="btns"><button class="primary" id="next">次の車両を確認する</button></div>`;
+    $('next').onclick=start;
+  }
+}
+let MDB=null,MREC=[],mDel=null;
+const docId=r=>String(r).replace(/[^A-Za-z0-9_-]/g,'_');
+const saveText=()=>S.saved?`マスターデータに保存しました（${S.saved}）。`:S.saveErr?S.saveErr:'マスターデータに保存しています…';
+function setSv(){const e=$('svst');if(e){e.textContent=saveText();e.className='note '+(S.saveErr?'warn':'info')+' saveok';}}
+function buildRec(){
+  const its=DATA.items,d=new Date(),c=u=>its.filter(it=>S.res[it.no]===u).length,cr=its.filter(it=>S.crit[it.no]).length,un=its.filter(it=>!S.res[it.no]).length;
+  return {受付番号:S.r,V番号:S.v,点検日:`${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`,店舗:'サンプル店（架空）',担当者:S.staff||'',確認者:'',点検メニュー:'定期点検（架装部分）',適用マニュアル:'VSS-MNT-001 Rev.1.0',状態:'下書き',FileMaker転記:'未転記',転記者:'',転記日:'',
+    OK:c('OK'),要調整:c('要調整'),'要修理・交換':c('要修理・交換'),対象外:c('対象外'),未実施:c('未実施'),判定保留:c('判定保留'),未入力:un,重大な異常:cr,完了可否:(cr===0&&c('未実施')+c('判定保留')+un===0)?'完了可':'完了不可',備考:'',
+    明細:its.map(it=>({項目No:it.no,点検項目:it.t,判定:S.res[it.no]||'',重大な異常:S.crit[it.no]?'はい':'いいえ',理由備考:S.memo[it.no]||''})),保存日時:new Date().toISOString()};
+}
+async function autoSave(){
+  const sv=S;sv.saving=true;sv.saveErr='';
+  const t=setTimeout(()=>{if(!sv.saved&&sv===S){sv.saveErr='保存に時間がかかっています。通信状況を確かめてください。';setSv();}},10000);
+  try{
+    const db=await dbReady;if(!db)throw{code:'unavailable'};
+    const ref=db.collection('records').doc(docId(sv.r)),ex=await ref.get();
+    if(ex.exists)throw{code:'exists'};
+    await ref.set(buildRec());const d=new Date();sv.saved=`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;sv.saveErr='';
+  }catch(e){sv.saveErr=e&&e.code==='exists'?'同じ受付番号の記録がマスターデータにあるため、保存しませんでした。店長に確認してください。':e&&e.code==='unavailable'?'この端末では保存できませんでした（ブラウザの設定で保存が止められている可能性があります）。結果はExcelで書き出せます。':'マスターデータに保存できませんでした。もう一度開き直すか、Excelで書き出してください。';}
+  finally{clearTimeout(t);sv.saving=false;if(sv===S)setSv();}
+}
+let SH=0,seen=null,fresh=new Set();
+const H1=['受付番号','V番号','点検日','店舗','担当者','確認者','点検メニュー','適用マニュアル','状態','FileMaker転記','転記者','転記日','OK','要調整','要修理・交換','対象外','未実施','判定保留','未入力','重大な異常','完了可否','備考'];
+const H2=['受付番号','V番号','項目No','点検項目','判定','重大な異常','理由・備考'];
+const colL=i=>{let s='';i++;while(i>0){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26);}return s;};
+function sheetRows(){return SH===0?MREC.map(m=>({k:m.受付番号,v:H1.map(h=>m[h]??'')})):MREC.flatMap(m=>(m.明細||[]).map(x=>({k:m.受付番号,v:[m.受付番号,m.V番号,x.項目No,x.点検項目,x.判定,x.重大な異常,x.理由備考]})));}
+function renderSheet(){
+  const H=SH===0?H1:H2,rows=sheetRows(),cols=Math.max(H.length,8),nrow=Math.max(rows.length+1,20);
+  const cell=(v,ci)=>{const t=String(v??''),cls=[typeof v==='number'?'n':'',SH===1&&ci===3?'wrapc':'',(/要修理|完了不可/.test(t)||(t==='はい'))?'ng':''].filter(Boolean).join(' ');return `<td${cls?` class="${cls}"`:''}>${esc(t)}</td>`;};
+  let h='<table><thead><tr><th></th>'+Array.from({length:cols},(_,i)=>`<th>${colL(i)}</th>`).join('')+'</tr></thead><tbody>';
+  h+='<tr class="hdr"><th>1</th>'+Array.from({length:cols},(_,i)=>`<td>${esc(H[i]||'')}</td>`).join('')+'</tr>';
+  for(let r=0;r<nrow-1;r++){const row=rows[r];h+=`<tr class="${row&&fresh.has(row.k)?'new':''}"><th>${r+2}</th>`+Array.from({length:cols},(_,i)=>row&&i<H.length?cell(row.v[i],i):'<td></td>').join('')+'</tr>';}
+  $('xlgrid').innerHTML=h+'</tbody></table>';
+  $('xlcell').textContent=`${SH===0?'点検記録':'点検明細'}：${rows.length}行`;
+  $('sstate').textContent=MDB?(MREC.length?`点検記録 ${MREC.length}件（最新が上）`:'まだ記録はありません。スマホ画面で点検を完了すると、ここに自動で追加されます。'):$('sstate').textContent;
+  $('sxl').disabled=!MREC.length;
+}
+document.querySelectorAll('.xltabs button').forEach(b=>b.onclick=()=>{SH=+b.dataset.sh;document.querySelectorAll('.xltabs button').forEach(x=>x.setAttribute('aria-selected',x===b));renderSheet();});
+function renderM(){
+  {const ks=MREC.map(m=>m.受付番号);if(seen){ks.filter(k=>!seen.has(k)).forEach(k=>fresh.add(k));}seen=new Set(ks);renderSheet();}
+  const ul=$('mrecs');$('mxl').disabled=!MREC.length;
+  $('mstate').textContent=MDB?(MREC.length?`${MREC.length}件`:'まだ保存された記録はありません。'):$('mstate').textContent;
+  ul.innerHTML=MREC.map(m=>{const id=docId(m.受付番号),ng=(m['要修理・交換']||0)+(m.要調整||0);return `<li><div class="mh"><b>${esc(m.受付番号)}</b><span>${esc(m.V番号)}</span><span class="small" style="margin:0">${esc(m.点検日)} ／ ${esc(m.担当者||'担当者未入力')}</span></div>
+    <div class="mh" style="margin-top:4px"><span class="pill ${m.重大な異常?'s-ng':ng?'s-unk':'s-ok'}">${m.重大な異常?'重大な異常あり':ng?`要対応 ${ng}項目`:'すべて対応不要'}</span><span class="pill ${m.FileMaker転記==='手入力済み'?'s-ok':'s-gray'}">FileMaker：${esc(m.FileMaker転記)}</span></div>
+    <div class="ma"><button class="sec" data-fm="${esc(id)}">${m.FileMaker転記==='手入力済み'?'未転記に戻す':'FileMakerへ手入力済みにする'}</button>${mDel===id?`<button class="sec" data-delok="${esc(id)}" style="color:var(--red)">本当に削除する</button><button class="link" data-delno="1">やめる</button>`:`<button class="link" data-del="${esc(id)}">削除</button>`}</div></li>`;}).join('');
+  ul.querySelectorAll('[data-fm]').forEach(b=>b.onclick=()=>{const m=MREC.find(x=>docId(x.受付番号)===b.dataset.fm),done=m.FileMaker転記!=='手入力済み',d=new Date();
+    MDB.collection('records').doc(b.dataset.fm).update({FileMaker転記:done?'手入力済み':'未転記',転記日:done?`${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`:''}).catch(()=>{$('mmsg').textContent='更新できませんでした。';});});
+  ul.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{mDel=b.dataset.del;renderM();});
+  ul.querySelectorAll('[data-delno]').forEach(b=>b.onclick=()=>{mDel=null;renderM();});
+  ul.querySelectorAll('[data-delok]').forEach(b=>b.onclick=()=>{mDel=null;MDB.collection('records').doc(b.dataset.delok).delete().catch(()=>{$('mmsg').textContent='削除できませんでした。';});});
+}
+const dbReady=(async()=>{try{return await window.claude?.use?.('db');}catch(e){return null;}})();
+(async()=>{
+  const t=setTimeout(()=>{if(!MDB){$('mstate').textContent=$('sstate').textContent='マスターデータを読み込めませんでした。ブラウザを再読み込みしてください。';}},10000);
+  const db=await dbReady;if(!db){clearTimeout(t);$('mstate').textContent=$('sstate').textContent='この画面ではマスターデータを使えません。ブラウザを再読み込みしてください。';renderSheet();return;}
+  db.collection('records').orderBy('保存日時','desc').onSnapshot(q=>{clearTimeout(t);MDB=db;MREC=q.docs.map(x=>x.data());renderM();},()=>{clearTimeout(t);$('mstate').textContent='マスターデータを読み込めませんでした。';});
+})();
+async function exportAll(msg){
+if(!window.XLSX){msg.textContent='Excelの部品を読み込めませんでした。';return;}if(!DL){msg.textContent='この画面ではファイルを保存できません。';return;}
+  const w1=XLSX.utils.aoa_to_sheet([H1,...MREC.map(m=>H1.map(h=>m[h]??''))]),w2=XLSX.utils.aoa_to_sheet([H2,...MREC.flatMap(m=>(m.明細||[]).map(x=>[m.受付番号,m.V番号,x.項目No,x.点検項目,x.判定,x.重大な異常,x.理由備考]))]);
+  w1['!cols']=H1.map((h,i)=>({wch:[16,10,11,16,12,10,20,22][i]||10}));w2['!cols']=[{wch:16},{wch:10},{wch:7},{wch:60},{wch:12},{wch:10},{wch:30}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,w1,'点検記録');XLSX.utils.book_append_sheet(wb,w2,'点検明細');
+  const d=new Date();try{await DL.save({filename:`点検記録DB_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`,data:new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}))});msg.textContent='保存しました。';}
+  catch(e){msg.textContent=e&&e.code==='declined'?'保存を取りやめました。':'保存できませんでした。';}
+}
+$('mxl').onclick=()=>exportAll($('mmsg'));$('sxl').onclick=()=>exportAll($('smsg'));
+const CM=it=>it.s.filter(x=>/説明/.test(x.h)).flatMap(x=>x.l.join('').split(/別紙|第\d+章/)[0].split(/(?<=」)/).map(t=>t.trim()).filter(Boolean));
+let DL=null;(async()=>{try{DL=await window.claude?.use?.('downloads');}catch(e){}})();
+async function exportXlsx(msg){
+  if(!window.XLSX){msg.textContent='Excelの部品を読み込めませんでした。再読み込みしてください。';return;}
+  if(!DL){msg.textContent='この画面ではファイルを保存できません。ブラウザを再読み込みしてください。';return;}
+  const its=DATA.items,d=new Date(),day=`${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`,c=u=>its.filter(it=>S.res[it.no]===u).length,cr=its.filter(it=>S.crit[it.no]).length,un=its.filter(it=>!S.res[it.no]).length;
+  const H1=['受付番号','V番号','点検日','店舗','担当者','確認者','点検メニュー','適用マニュアル','状態','FileMaker転記','転記者','転記日','OK','要調整','要修理・交換','対象外','未実施','判定保留','未入力','重大な異常','完了可否','備考'];
+  const r1=[S.r,S.v,day,'サンプル店（架空）',S.staff||'','','定期点検（架装部分）','VSS-MNT-001 Rev.1.0','下書き','未転記','','',...UNI.map(c),un,cr,(cr===0&&c('未実施')+c('判定保留')+un===0)?'完了可':'完了不可',''];
+  const H2=['受付番号','V番号','項目No','点検項目','判定','重大な異常','理由・備考'];
+  const r2=its.map(it=>[S.r,S.v,it.no,it.t,S.res[it.no]||'',S.crit[it.no]?'はい':'いいえ',S.memo[it.no]||'']);
+  const wb=XLSX.utils.book_new(),w1=XLSX.utils.aoa_to_sheet([H1,r1]),w2=XLSX.utils.aoa_to_sheet([H2,...r2]);
+  w1['!cols']=H1.map((h,i)=>({wch:[16,10,11,16,12,10,20,22][i]||10}));w2['!cols']=[{wch:16},{wch:10},{wch:7},{wch:60},{wch:12},{wch:10},{wch:30}];
+  const H3=['項目No','点検項目','判定','重大な異常','説明の区分','担当者の記録','説明の文例（定型文）'];const kb=it=>S.crit[it.no]||['要調整','要修理・交換'].includes(S.res[it.no])?'必ず説明':NEEDR.includes(S.res[it.no])?'理由を説明':'聞かれたら説明';
+  const w3=XLSX.utils.aoa_to_sheet([H3,...its.map(it=>[it.no,it.t,S.res[it.no]||'',S.crit[it.no]?'はい':'いいえ',kb(it),S.memo[it.no]||'',CM(it).join('\n')])]);w3['!cols']=[{wch:7},{wch:50},{wch:12},{wch:10},{wch:14},{wch:30},{wch:90}];
+  XLSX.utils.book_append_sheet(wb,w1,'点検記録');XLSX.utils.book_append_sheet(wb,w2,'点検明細');XLSX.utils.book_append_sheet(wb,w3,'お客様説明');
+  const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
+  try{await DL.save({filename:`点検記録_${S.v}_${S.r}.xlsx`,data:new Uint8Array(buf)});msg.textContent='保存しました。';}
+  catch(e){msg.textContent=e&&e.code==='declined'?'保存を取りやめました。':'保存できませんでした。';}
+}
+let RD=null;
+function openReport(its,cnt,adv,cm,NEXT,GEN,tab){
+  RD={its,cnt,adv,cm,NEXT,GEN};showDoc(tab||'rep');$('report').hidden=false;$('report').scrollTop=0;
+}
+function showDoc(tab){
+  const {its,cnt,adv,cm,NEXT,GEN}=RD;$('tRep').setAttribute('aria-selected',tab==='rep');$('tMan').setAttribute('aria-selected',tab==='man');$('rmsg').textContent='';
+  if(tab==='man'){$('rbody').innerHTML=manualHtml(its,cm,NEXT,GEN);return;}
+  const d=new Date(),day=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`,crit=its.filter(it=>S.crit[it.no]);
+  $('rbody').innerHTML=`<div class="rhead">${document.querySelector('.logo').outerHTML}<div><h2>定期点検 作業レポート</h2><p>架装部分 ／ 試作・架空データ</p></div></div>
+  <table class="meta"><tr><th>点検日</th><td>${day}</td><th>店舗</th><td>サンプル店（架空）</td></tr>
+  <tr><th>V番号</th><td>${esc(S.v)}</td><th>受付番号</th><td>${esc(S.r)}</td></tr>
+  <tr><th>点検メニュー</th><td>定期点検（架装部分・${its.length}項目）</td><th>担当者</th><td>${esc(S.staff||'　')}</td></tr>
+  <tr><th>適用マニュアル</th><td colspan="3">${esc(DATA.src||'')}</td></tr></table>
+  <h3>点検結果の集計</h3><p class="rsum">${cnt.map(c=>`${esc(c[0])} ${c[1]}項目`).join('　／　')}　／　重大な異常 ${crit.length?crit.length+'件':'なし'}</p>
+  <h3>項目ごとの結果</h3><div class="scroll"><table class="rt stack"><thead><tr><th>No.</th><th>点検項目</th><th>判定</th><th>備考</th></tr></thead><tbody>
+  ${its.map(it=>`<tr class="${S.res[it.no]==='OK'?'':'hl'}"><td data-l="No.">${it.no}</td><td data-l="点検項目">${esc(it.t)}</td><td data-l="判定"><b>${esc(S.res[it.no])}</b></td><td data-l="備考">${esc(S.memo[it.no]||'')}</td></tr>`).join('')}</tbody></table></div>
+  <h3>お客様へのアドバイス</h3>${adv.length?adv.map(it=>`<p><b>${esc(it.t)}</b><br>${cm(it).map(esc).join('<br>')}</p>`).join(''):'<p>今回の点検では、調整や交換が必要な箇所はありませんでした。</p>'}
+  <h3>次回の点検時期</h3><p>${esc(NEXT)}</p><p class="small">${esc(GEN)}（承認前の文例）</p>
+  <table class="sign"><tr><th>担当者</th><th>確認者</th><th>お客様確認</th></tr><tr><td></td><td></td><td></td></tr></table>`;
+}
+const CUST=it=>it.s.filter(x=>/異常時|対応/.test(x.h)).flatMap(x=>x.l).filter(t=>/お客様/.test(t)).map(t=>t.replace(/^→\s*/,''));
+function manualHtml(its,cm,NEXT,GEN){
+  const d=new Date(),day=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+  const need=its.filter(it=>['要調整','要修理・交換'].includes(S.res[it.no])||S.crit[it.no]),ok=its.filter(it=>S.res[it.no]==='OK'&&!S.crit[it.no]),skip=its.filter(it=>NEEDR.includes(S.res[it.no]));
+  const say=it=>{const c=cm(it);return c.length?`<div class="say">${c.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:'<p class="small">この項目には定型文がありません。</p>';};
+  const note34=it=>it.no===34?'<p class="small"><span class="kari">要確認</span>原文は「全32項目」です。現行のリストは34項目のため、技術担当の確認が必要です。</p>':'';
+  const card=(it,extra)=>`<div class="mitem"><h4><span>No.${it.no} ${esc(it.t)}</span><span class="pill ${pillC(S.res[it.no],S.crit[it.no])}">${esc(S.res[it.no])}${S.crit[it.no]?'・重大':''}</span></h4>${S.memo[it.no]?`<div class="lbl">担当者の記録</div><p style="margin:0">${esc(S.memo[it.no])}</p>`:''}${extra||''}<div class="lbl">説明の文例（マニュアルの定型文）</div>${say(it)}${note34(it)}</div>`;
+  return `<div class="rhead">${document.querySelector('.logo').outerHTML}<div><h2>お客様説明マニュアル</h2><p>この車両の点検結果用 ／ 試作・架空データ</p></div></div>
+  <table class="meta"><tr><th>点検日</th><td>${day}</td><th>店舗</th><td>サンプル店（架空）</td></tr>
+  <tr><th>V番号</th><td>${esc(S.v)}</td><th>受付番号</th><td>${esc(S.r)}</td></tr>
+  <tr><th>説明する人</th><td>${esc(S.staff||'　')}</td><th>出典</th><td>${esc(DATA.src||'')}</td></tr></table>
+  <p class="small">社内用です。お客様へは作業レポートをお渡しし、この文書を見ながら説明してください。定型文には「調整した場合」「交換を提案する場合」の文が混ざっています。今回の状況に合う文だけを使ってください。</p>
+  <h3>説明の流れ（マニュアル 2-4）</h3><ol>${['点検結果（判定）を説明する','補修や交換が必要な箇所は、写真を見せて説明する','予防整備（腐食対策、部品の更新など）を提案する','次回の点検時期を案内する','使い方の注意点と簡単なアドバイスを伝える','すべて説明し終えたことを確かめてから引き渡す'].map(t=>`<li>${esc(t)}</li>`).join('')}</ol>
+  <p class="note warn" style="margin:8px 0">確認された状況を正確に説明し、追加整備や使用中止が必要な場合は、その理由をはっきり伝えてください（マニュアル 2-3）。</p>
+  <h3>1. 必ず説明する箇所（${need.length}項目）</h3>${need.length?need.map(it=>{const c=CUST(it);return card(it,c.length?`<div class="lbl">マニュアルの指示（異常時の対応）</div><ul>${c.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'');}).join(''):'<p>今回は、調整や交換が必要な箇所はありませんでした。</p>'}
+  <h3>2. 点検できなかった・対象外の項目（${skip.length}項目）</h3>${skip.length?`<p class="small">理由をそのままお伝えしてください。</p><ul>${skip.map(it=>`<li>No.${it.no} ${esc(it.t)}：<b>${esc(S.res[it.no])}</b>（${esc(S.memo[it.no]||'')}）</li>`).join('')}</ul>`:'<p>ありません。</p>'}
+  <h3>3. 異常がなかった項目（${ok.length}項目）</h3><p class="small">お客様から聞かれたときや、点検内容をひと通り伝えるときに使います。</p>${ok.map(it=>card(it)).join('')}
+  <h3>4. 最後に伝えること</h3><div class="mitem"><div class="lbl">次回の点検時期</div><p style="margin:0">${esc(NEXT)}</p><div class="lbl">点検の範囲 <span class="kari">承認前</span></div><p style="margin:0">${esc(GEN)}</p></div>
+  <table class="sign"><tr><th>説明した人</th><th>説明日</th><th>お客様確認（説明を受けました）</th></tr><tr><td></td><td></td><td></td></tr></table>`;
+}
+$('tRep').onclick=()=>showDoc('rep');$('tMan').onclick=()=>showDoc('man');$('rprint').onclick=()=>window.print();
+$('rxl').onclick=()=>exportXlsx($('rmsg'));
+$('rclose').onclick=()=>{$('report').hidden=true;};
+$('rcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('rbody').innerText);$('rmsg').textContent='コピーしました。';}catch(e){$('rmsg').textContent='コピーできませんでした。';}};
+function start(){S={step:'input',raw:preset?preset.v:''};preset=null;document.querySelectorAll('#cases button').forEach(b=>b.setAttribute('aria-pressed','false'));$('hint').textContent='';render();}
+function pick(c){S={step:'input',raw:c.v};preset=c;document.querySelectorAll('#cases button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===c.id?'true':'false'));$('hint').textContent=c.hint;render();
+  if(matchMedia('(max-width:760px)').matches)document.querySelector('.phone').scrollIntoView({behavior:'smooth',block:'start'});}
+$('cases').innerHTML=CASES.map(c=>`<button type="button" data-id="${c.id}" aria-pressed="false">${c.label}</button>`).join('');
+$('cases').onclick=e=>{const b=e.target.closest('button');if(b)pick(CASES.find(c=>c.id===b.dataset.id));};
+function reset(){recs=SEED.map(o=>({...o}));lastNew=-1;renderRecs();preset=null;start();}
+$('reset').onclick=reset;
+reset();
+}
+</script>
+
+</body>
+</html>
