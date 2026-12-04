@@ -158,6 +158,8 @@ button{font:inherit;font-weight:700;min-height:52px;border-radius:30px;border:2p
 button:disabled{opacity:.35;cursor:not-allowed}
 button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .primary{background:var(--ink);color:var(--card)}
+.primary.danger{background:var(--red);border-color:var(--red);color:#fff}
+.ilist button:disabled{opacity:.45;cursor:not-allowed}
 .sec{background:var(--card);border-color:var(--ink);color:var(--ink)}
 .c-ok{background:var(--bluebg);color:var(--blue);border-color:var(--blue)}
 .c-ng{background:var(--redbg);color:var(--red);border-color:var(--red)}
@@ -330,12 +332,30 @@ const d=new Date();
 const ymd=`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
 const VEH={V000123:{model:'車種サンプルA',color:'白'},V000456:{model:'車種サンプルB',color:'黒'},V000789:{model:'車種サンプルC',color:'シルバー'}};
 const SEED=[{v:'V000123',r:'R-20261203-001',st:'done',at:'12/3 10:12'}];
-let DATA=null;fetch('items.json').then(r=>r.json()).then(d=>{DATA=d;}).catch(()=>{});
+let DATA=null;const DATAP=fetch('items.json').then(r=>r.json()).then(d=>{DATA=d;}).catch(()=>{});
 const NUM=/(\d+(?:\.\d+)?\s*(?:[〜~‒\-–]\s*\d+(?:\.\d+)?\s*)?(?:Nm|V|A|℃|％|%))/g;
 const hasNum=it=>it.s.some(x=>x.l.some(t=>{NUM.lastIndex=0;return NUM.test(t);}));
 const mk=t=>esc(t).replace(NUM,'<mark class="num">$1</mark>');
 const lines=a=>'<div class="lines">'+a.map(t=>t.replace(/^[・･]\s*/,'')).map(t=>`<p class="${/^(《|【|■|▼|[①-⑳]|\d）|ポイント|使用工具|必要工具|手順|※)/.test(t)||/[：:]$/.test(t)?'sh':''}">${mk(t)}</p>`).join('')+'</div>';
 const UNI=['OK','要調整','要修理・交換','対象外','未実施','判定保留'],NEEDR=['対象外','未実施','判定保留'],DONE=r=>r&&!['未実施','判定保留'].includes(r);
+const CONF=no=>{const r=S.res&&S.res[no];return !!(DONE(r)&&(!NEEDR.includes(r)||((S.memo&&S.memo[no])||'').trim()));};
+const IMPL=['OK','要調整','要修理・交換'];
+const counts=()=>{const its=DATA.items,c=u=>its.filter(it=>S.res[it.no]===u).length;return {total:its.length,impl:its.filter(it=>IMPL.includes(S.res[it.no])).length,na:c('対象外'),nd:c('未実施'),hold:c('判定保留'),un:its.filter(it=>!S.res[it.no]).length};};
+const countLine=()=>{const k=counts();return `全${k.total}項目／実施${k.impl}件／対象外${k.na}件`+(k.nd?`／未実施${k.nd}件`:'')+(k.hold?`／判定保留${k.hold}件`:'')+(k.un?`／未判定${k.un}件`:'');};
+const fixCnt=(t,live)=>String(t).replace(/全\d+項目を/g,live?'今回実施した〈実施件数〉項目を':()=>`今回実施した${counts().impl}項目を`);
+/* ---- 途中保存（この端末のブラウザ内） ---- */
+const DKEY='tenkenNaviDrafts',AKEY='tenkenNaviActive';
+const ldD=()=>{try{return JSON.parse(localStorage.getItem(DKEY)||'{}')||{};}catch(e){return {};}};
+const svD=o=>{try{localStorage.setItem(DKEY,JSON.stringify(o));return true;}catch(e){return false;}};
+const setActive=r=>{try{r?localStorage.setItem(AKEY,r):localStorage.removeItem(AKEY);}catch(e){}};
+const getActive=()=>{try{return localStorage.getItem(AKEY);}catch(e){return null;}};
+const RESUMABLE=['doneok','menu','pre','list','item'];
+function saveDraft(){if(!S||!S.r||!S.draftOn)return;const o=ldD(),d=new Date();
+  o[S.r]={v:S.v,r:S.r,step:RESUMABLE.includes(S.step)?S.step:'list',cur:S.cur||null,res:S.res||{},memo:S.memo||{},crit:S.crit||{},halt:S.halt||null,staff:S.staff||'',updated:`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+  svD(o);setActive(S.r);}
+function dropDraft(r){const o=ldD();delete o[r];svD(o);if(getActive()===r)setActive(null);}
+function resume(r,auto){const d=ldD()[r];if(!d)return;S={step:d.step,v:d.v,r:d.r,cur:d.cur,res:d.res||{},memo:d.memo||{},crit:d.crit||{},halt:d.halt||null,staff:d.staff||'',raw:d.v,recIdx:-1,draftOn:true,resumed:auto?'auto':'manual'};
+  if(S.halt)S.step='list';if(!DATA&&['pre','list','item'].includes(S.step))S.step='menu';setActive(r);render();}
 const pillC=(r,c)=>c||r==='要修理・交換'?'s-ng':r==='OK'?'s-ok':r==='対象外'?'s-gray':'s-unk';
 const judg=c=>{const m=c&&c.h.match(/[（(]([^）)]+)[）)]/);const o=m?m[1].split(/\s*[\/／]\s*/).map(x=>x.trim()).filter(Boolean):[];return o.length>1?o:['OK','要調整','要交換'];};
 const ST={fin:['点検完了','s-ok'],done:['点検へ進んだ（確定）','s-ok'],ng:['下書き：不一致','s-ng'],unk:['下書き：確認できない','s-unk'],none:['下書き：該当なし','s-gray'],dup:['下書き：受付番号重複','s-gray']};
@@ -357,7 +377,7 @@ const now=()=>`${d.getMonth()+1}/${d.getDate()} ${pad(new Date().getHours())}:${
 function renderRecs(){
   $('recs').innerHTML=recs.map((x,i)=>`<li class="${i===lastNew?'new':''}"><span class="rv">${esc(x.v)}</span><span class="rr">${x.r?esc(x.r):'受付番号なし'} ・ ${esc(x.at)}</span><span class="pill ${ST[x.st][1]}">${ST[x.st][0]}</span></li>`).join('');
 }
-function go(step,extra){Object.assign(S,extra||{});S.step=step;render();}
+function go(step,extra){Object.assign(S,extra||{});if(S.halt&&['item','finish'].includes(step)&&!(step==='item'&&S.cur===S.halt.no))step='list';S.step=step;if(S.draftOn&&RESUMABLE.includes(step))saveDraft();render();}
 
 function render(){
   const sc=$('screen');
@@ -367,12 +387,14 @@ function render(){
     <input type="text" id="vin" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例 V000123" value="${esc(S.raw||'')}">
     <p class="small"><span class="kari">仮</span>形式：英大文字1字＋数字6桁（例 V000123）。正式な桁数は未確定です。</p>
     <div id="vnote"></div>
-    <div class="btns"><button class="primary" id="show">受付番号の入力へ</button></div>`;
+    <div class="btns"><button class="primary" id="show">受付番号の入力へ</button></div>
+    ${(()=>{const ds=Object.values(ldD());return ds.length?`<h3 class="h" style="font-size:17px;margin:28px 0 4px">途中の点検（この端末）</h3><p class="small" style="margin:0 0 6px">完了していない点検です。完了した記録とは別に残ります。</p><ul class="ilist">${ds.map(d=>`<li><button data-resume="${esc(d.r)}"><span class="it"><b>${esc(d.v)}</b> ／ ${esc(d.r)}<br><span class="small">判定済み ${Object.keys(d.res||{}).filter(k=>DONE(d.res[k])).length}項目 ・ ${esc(d.updated)}</span></span><span class="pill ${d.halt?'s-ng':'s-unk'}">${d.halt?'中断中':'途中'}</span></button></li>`).join('')}</ul>`:'';})()}`;
+    sc.querySelectorAll('[data-resume]').forEach(b=>b.onclick=()=>resume(b.dataset.resume,false));
     const inp=$('vin'),upd=()=>{S.raw=inp.value;const n=norm(inp.value);$('show').disabled=!n;let h='';
       if(n&&n!==inp.value.trim())h+=`<p class="note info">「${esc(n)}」として扱います（全角は半角に、英字は大文字に直します）。</p>`;
       if(n&&!vOk(n))h+=`<p class="note warn">形式が仮ルールと違います。このまま進めることはできます。</p>`;
       $('vnote').innerHTML=h;};
-    inp.oninput=upd;inp.onblur=()=>{const n=norm(inp.value);if(n!==inp.value){inp.value=n;}upd();};upd();
+    inp.oninput=upd;inp.onblur=upd;upd();
     $('show').onclick=()=>{const n=norm(inp.value);if(!n)return;S.v=n;S.raw=n;go('ok',{r:preset&&preset.r||'',dupHit:null});};
   }
   else if(S.step==='none'){
@@ -413,8 +435,8 @@ function render(){
     inp.onblur=()=>{const n=norm(inp.value);if(n!==inp.value)inp.value=n;upd();};upd();
     if(dup){$('fix').onclick=()=>{S.dupHit=null;render();$('rno').select();};$('dupdraft').onclick=()=>go('draft',{kind:'dup'});}
     else{$('back').onclick=()=>go('input');$('go').onclick=()=>{const n=norm(inp.value);if(!n)return;S.r=n;
-      const hit=recs.find(x=>x.r===n)||MREC.map(m=>({v:m.V番号,r:m.受付番号,at:'マスターデータ '+m.点検日})).find(x=>x.r===n);if(hit){S.dupHit=hit;render();return;}
-      recs.push({v:S.v,r:n,st:'done',at:now()});lastNew=recs.length-1;S.recIdx=lastNew;renderRecs();go('doneok');};}
+      const dd=ldD()[n],hit=(dd?{v:dd.v,r:dd.r,at:'途中の点検 '+dd.updated}:null)||recs.find(x=>x.r===n)||MREC.map(m=>({v:m.V番号,r:m.受付番号,at:'マスターデータ '+m.点検日})).find(x=>x.r===n);if(hit){S.dupHit=hit;render();return;}
+      recs.push({v:S.v,r:n,st:'done',at:now()});lastNew=recs.length-1;S.recIdx=lastNew;renderRecs();go('doneok',{draftOn:true,res:{},memo:{},crit:{},halt:null});};}
   }
   else if(S.step==='draft'){
     const lab={ng:['s-ng','不一致：確定不可（下書き）'],unk:['s-unk','未確認：確定不可（下書き）'],none:['s-gray','該当なし：確定不可（下書き）'],dup:['s-gray','受付番号重複：確定不可（下書き）']}[S.kind];
@@ -443,7 +465,7 @@ function render(){
     <p class="lead">今回行う点検を選んでください。</p>
     <div class="mlist"><button class="mbtn" id="m0"><span>定期点検（架装部分）<small>点検項目 ${DATA?DATA.items.length:34}件 ／ 推奨：年1回以上。過酷使用は半年〜1年以内</small></span><span aria-hidden="true">›</span></button></div>
     <p class="small">出典：定期点検リスト（2026/03/07）・定期点検マニュアル VSS-MNT-001 Rev.1.0（2025/12/25、167ページ版）。ベース車両の機関・下回り整備は対象外です。</p>`;
-    $('m0').onclick=()=>{if(!DATA){sc.insertAdjacentHTML('beforeend','<p class="note err">点検データを読み込めませんでした。再読み込みしてください。</p>');return;}go('pre',{res:{},memo:{},crit:{}});};
+    $('m0').onclick=()=>{if(!DATA){sc.insertAdjacentHTML('beforeend','<p class="note err">点検データを読み込めませんでした。再読み込みしてください。</p>');return;}go('pre',{res:S.res||{},memo:S.memo||{},crit:S.crit||{}});};
   }
   else if(S.step==='pre'){
     sc.innerHTML=`<p class="small">${esc(S.v)} ／ ${esc(S.r)}</p><h2 class="h">点検を始める前に</h2>
@@ -452,48 +474,57 @@ function render(){
     $('startl').onclick=()=>go('list');$('back').onclick=()=>go('menu');
   }
   else if(S.step==='list'){
-    const its=DATA.items,n=its.filter(it=>DONE(S.res[it.no])).length,rest=its.filter(it=>!DONE(S.res[it.no])),cr=its.filter(it=>S.crit[it.no]),ok=!rest.length&&!cr.length;
+    const its=DATA.items,n=its.filter(it=>CONF(it.no)).length,rest=its.filter(it=>!CONF(it.no)),cr=its.filter(it=>S.crit[it.no]),H=S.halt,ok=!rest.length&&!cr.length&&!H;
     sc.innerHTML=`<p class="small">${esc(S.v)} ／ ${esc(S.r)}</p><h2 class="h">定期点検リスト</h2>
     <div class="prog"><i style="width:${n/its.length*100}%"></i></div><p class="small" style="margin:0">判定済み ${n} / ${its.length} 項目 ／ 残件 ${rest.length} ／ 重大な異常 ${cr.length}</p>
-    ${cr.length?`<p class="note err">重大な異常が登録されています。作業を中断し、上長とVSS本部へ報告してください。解除されるまで点検は完了できません。</p>`:''}
-    <ul class="ilist">${its.map(it=>{const r=S.res[it.no],c=S.crit[it.no];return `<li><button data-no="${it.no}"><span class="no">${it.no}</span><span class="it">${esc(it.t)}</span><span class="pill ${r||c?pillC(r,c):'s-gray'}">${c?'重大':r?esc(r):'未'}</span></button></li>`}).join('')}</ul>
-    <div class="btns"><button class="primary" id="fin" ${ok?'':'disabled'}>点検の入力を完了する</button>${ok?'':`<p class="small" style="margin:0">未判定・未実施・判定保留・重大な異常が残っていると完了できません。</p>`}<button class="link" id="allok">試作用：未判定の項目をすべてOKにする</button></div>`;
+    ${S.resumed?`<p class="note info" role="status">${S.resumed==='auto'?'前回の続きから再開しました。':'途中の点検を再開しました。'}判定と備考は、この端末に保存されていた内容です。</p>`:''}
+    ${H?`<div class="note err" role="alert"><b>この点検は中断中です（項目${H.no}、${esc(H.at)} 記録）</b>重大な異常の記録を保存しました。上長とVSS本部へ報告してください。ほかの項目の点検と完了はできません。<br><span class="small" style="color:inherit">中断を解除する手順と権限は未決のため、この試作には解除の操作はありません。</span></div>`
+      :cr.length?`<p class="note err">重大な異常が入力されています。その項目で「異常の記録を保存して中断する」を押してください。点検は完了できません。</p>`:''}
+    <ul class="ilist">${its.map(it=>{const r=S.res[it.no],c=S.crit[it.no];return `<li><button data-no="${it.no}" ${H&&H.no!==it.no?'disabled':''}><span class="no">${it.no}</span><span class="it">${esc(it.t)}</span><span class="pill ${r||c?pillC(r,c):'s-gray'}">${H&&H.no===it.no?'中断':c?'重大':r?esc(r)+(NEEDR.includes(r)&&!((S.memo[it.no]||'').trim())?'（理由なし）':''):'未'}</span></button></li>`}).join('')}</ul>
+    <div class="btns"><button class="primary" id="fin" ${ok?'':'disabled'}>点検の入力を完了する</button>${ok?'':`<p class="small" style="margin:0">未判定・未実施・判定保留・重大な異常が残っていると完了できません。</p>`}${H?'':'<button class="link" id="allok">試作用：未判定の項目をすべてOKにする</button>'}<button class="link" id="other">別の車両を受け付ける（この点検は途中のまま保存）</button></div>`;
+    $('other').onclick=()=>{saveDraft();start();window.scrollTo(0,0);};
     sc.querySelectorAll('.ilist button').forEach(b=>b.onclick=()=>go('item',{cur:+b.dataset.no}));
-    $('allok').onclick=()=>{its.forEach(it=>{if(!S.res[it.no])S.res[it.no]='OK';});render();};
-    $('fin').onclick=()=>{if(S.recIdx>=0){recs[S.recIdx].st='fin';lastNew=S.recIdx;renderRecs();}go('finish');};
+    if($('allok'))$('allok').onclick=()=>{its.forEach(it=>{if(!S.res[it.no])S.res[it.no]='OK';});saveDraft();render();};
+    $('fin').onclick=()=>{if(!ok)return;if(S.recIdx>=0){recs[S.recIdx].st='fin';lastNew=S.recIdx;renderRecs();}go('finish');};
   }
   else if(S.step==='item'){
     const it=DATA.items.find(x=>x.no===S.cur),sec=k=>it.s.filter(x=>x.h.includes(k)),crit=it.s.find(x=>x.h.includes('点検基準')),opts=judg(crit);
-    const ab=sec('異常時'),cm=it.s.filter(x=>/説明/.test(x.h)),rest=it.s.filter(x=>!ab.includes(x)&&!cm.includes(x));
+    const HT=!!(S.halt&&S.halt.no===it.no),ab=sec('異常時'),cm=it.s.filter(x=>/説明/.test(x.h)),rest=it.s.filter(x=>!ab.includes(x)&&!cm.includes(x));
     sc.innerHTML=`<p class="small">${esc(S.v)} ／ 項目 ${it.no} / ${DATA.items.length}${{13:'（マニュアルでは項目13が2章：端子と充電システム。1枚にまとめています）',27:'（マニュアルでは「項目26」と表記。リストに合わせて27）',28:'（マニュアルでは「項目26」と表記。リストに合わせて28）'}[it.no]||''}</p><h2 class="h" style="font-size:20px">${esc(it.t)}</h2>
     ${hasNum(it)?'<p class="note warn"><span class="kari">仮</span>この項目の<mark class="num">数値</mark>（トルク・電圧など）は一般値です。車種・年式・装備別の基準が確認できるまでは参考値として扱ってください。</p>':''}
     ${it.no===25?'<p class="note warn">リストでは「別紙④ 冷蔵庫 庫内冷却性能チェックシート」も使います（別紙はフォルダにありません）。</p>':''}
     ${ab.map(x=>`<div class="caution"><b>注意事項：${esc(x.h)}</b>${lines(x.l)}</div>`).join('')}
     ${rest.map(x=>`<details class="work" ${/方法/.test(x.h)?'open':''}><summary><span>${esc(x.h)}</span></summary><div class="body">${lines(x.l)}</div></details>`).join('')}
-    ${cm.map(x=>`<details class="work"><summary><span>お客様への説明：${esc(x.h)}</span></summary><div class="body">${lines(x.l)}</div></details>`).join('')}
+    ${cm.map(x=>`<details class="work"><summary><span>お客様への説明：${esc(x.h)}</span></summary><div class="body">${lines(x.l.map(t=>fixCnt(t,true)))}</div></details>`).join('')}
     <p class="f" style="font-weight:700;margin:18px 0 6px">判定<span class="req" style="color:var(--red);font-size:13px;margin-left:6px">必須</span></p>
-    <div class="jud">${UNI.map(o=>`<button class="${S.res[it.no]===o?'on':''}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+    <div class="jud">${UNI.map(o=>`<button class="${S.res[it.no]===o?'on':''}" data-o="${esc(o)}" ${HT?'disabled':''}>${esc(o)}</button>`).join('')}</div>
     <p class="small"><span class="kari">仮</span>判定区分は全項目共通にしています（技術側の確定待ち）。この項目のマニュアル上の区分：${esc(opts.join('／'))}</p>
-    <label class="chk" style="border:0"><input type="checkbox" id="crit" ${S.crit[it.no]?'checked':''}><span class="v" style="font-size:16px;color:var(--red)">重大な異常あり（作業を中断して報告）</span></label>
+    <label class="chk" style="border:0"><input type="checkbox" id="crit" ${S.crit[it.no]?'checked':''} ${HT?'disabled':''}><span class="v" style="font-size:16px;color:var(--red)">重大な異常あり（作業を中断して報告）</span></label>
     ${S.crit[it.no]?`<div class="note err" role="alert"><b>作業を中断してください</b>${lines(DATA.pre[1].l)}</div>`:''}
-    <label class="f" for="memo">備考（不具合の詳細など）${NEEDR.includes(S.res[it.no])?'<span class="req" style="color:var(--red);font-size:13px;margin-left:6px">理由は必須</span>':''}</label><textarea id="memo">${esc(S.memo[it.no]||'')}</textarea>
+    ${HT?`<div class="note err" role="status"><b>中断中（${esc(S.halt.at)} に記録を保存）</b>この項目の判定・備考・重大な異常は変更できません。中断を解除する手順と権限は未決のため、この試作には解除の操作はありません。</div>`:''}
+    <label class="f" for="memo">備考（不具合の詳細など）${NEEDR.includes(S.res[it.no])||(S.crit[it.no]&&!HT)?'<span class="req" style="color:var(--red);font-size:13px;margin-left:6px">理由は必須</span>':''}</label><textarea id="memo" ${HT?'readonly':''}>${esc(S.memo[it.no]||'')}</textarea>
     <p class="small">写真記録はこの試作には含みません。</p>
-    <div class="btns"><button class="primary" id="nx" ${S.res[it.no]&&(!NEEDR.includes(S.res[it.no])||(S.memo[it.no]||'').trim())?'':'disabled'}>${it.no<DATA.items.length?'判定して次の項目へ':'判定して一覧へ'}</button><button class="link" id="back">一覧に戻る</button></div>`;
-    sc.querySelectorAll('.jud button').forEach(b=>b.onclick=()=>{S.res[it.no]=b.dataset.o;S.memo[it.no]=$('memo').value;const y=window.scrollY;render();window.scrollTo(0,y);});
-    $('memo').oninput=e=>{S.memo[it.no]=e.target.value;$('nx').disabled=!(S.res[it.no]&&(!NEEDR.includes(S.res[it.no])||e.target.value.trim()));};
-    $('crit').onchange=e=>{S.crit[it.no]=e.target.checked;S.memo[it.no]=$('memo').value;const y=window.scrollY;render();window.scrollTo(0,y);};
-    $('nx').onclick=()=>{const nx=DATA.items.find(x=>x.no>it.no&&!DONE(S.res[x.no]));nx?go('item',{cur:nx.no}):go('list');window.scrollTo(0,0);};
+    <div class="btns">${HT?'':S.crit[it.no]?`<button class="primary danger" id="halt" ${(S.memo[it.no]||'').trim()?'':'disabled'}>異常の記録を保存して中断する</button><p class="small" style="margin:0">異常の内容を備考に入力すると保存できます。保存しても点検は完了しません。重大な異常がある間は、次の項目へ進めません。</p>`:`<button class="primary" id="nx" ${S.res[it.no]&&(!NEEDR.includes(S.res[it.no])||(S.memo[it.no]||'').trim())?'':'disabled'}>${it.no<DATA.items.length?'判定して次の項目へ':'判定して一覧へ'}</button>`}<button class="link" id="back">一覧に戻る</button></div>`;
+    if(!HT){
+    sc.querySelectorAll('.jud button').forEach(b=>b.onclick=()=>{S.res[it.no]=b.dataset.o;S.memo[it.no]=$('memo').value;saveDraft();const y=window.scrollY;render();window.scrollTo(0,y);});
+    $('memo').oninput=e=>{S.memo[it.no]=e.target.value;saveDraft();const v=e.target.value.trim();if($('nx'))$('nx').disabled=!(S.res[it.no]&&(!NEEDR.includes(S.res[it.no])||v));if($('halt'))$('halt').disabled=!v;};
+    $('crit').onchange=e=>{S.crit[it.no]=e.target.checked;S.memo[it.no]=$('memo').value;saveDraft();const y=window.scrollY;render();window.scrollTo(0,y);};
+    if($('nx'))$('nx').onclick=()=>{if(S.crit[it.no]||S.halt)return;const nx=DATA.items.find(x=>x.no>it.no&&!CONF(x.no));nx?go('item',{cur:nx.no}):go('list');window.scrollTo(0,0);};
+    if($('halt'))$('halt').onclick=()=>{const m=$('memo').value.trim();if(!m||!S.crit[it.no])return;const d=new Date();S.memo[it.no]=$('memo').value;S.halt={no:it.no,memo:m,at:`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};go('list');window.scrollTo(0,0);};
+    }
     $('back').onclick=()=>go('list');
   }
+  else if(S.step==='finish'&&(S.halt||DATA.items.some(it=>!CONF(it.no)||S.crit[it.no]))){S.step='list';render();return;}
   else if(S.step==='finish'){
     const its=DATA.items,cnt=UNI.map(u=>[u,its.filter(it=>S.res[it.no]===u).length]).filter(x=>x[1]),ng=its.filter(it=>S.res[it.no]!=='OK');
     const cm=CM;
     const adv=ng.filter(it=>['要調整','要修理・交換'].includes(S.res[it.no]));
     const NEXT='次回の点検は、前回の点検から原則1年以内が目安です。長期旅・冬季・高温環境での使用が多い場合は、半年〜1年以内の点検をおすすめします。';
     const GEN='この点検はキャンピングカーの架装設備が対象です。車検や法定点検とは別です。追加整備が必要な場合は、作業前に内容と費用をご説明します。';
-    const txt=[`【点検結果】${S.v}／受付番号 ${S.r}`,...cnt.map(c=>`${c[0]}：${c[1]}項目`),...ng.map(it=>`項目${it.no} ${it.t}：${S.res[it.no]}${S.memo[it.no]?'（'+S.memo[it.no]+'）':''}`),'',`【お客様へのアドバイス】`,...adv.flatMap(it=>[`■ ${it.t}`,...cm(it)]),NEXT,GEN].join('\n');
+    const txt=[`【点検結果】${S.v}／受付番号 ${S.r}`,countLine(),...cnt.map(c=>`${c[0]}：${c[1]}項目`),...ng.map(it=>`項目${it.no} ${it.t}：${S.res[it.no]}${S.memo[it.no]?'（'+S.memo[it.no]+'）':''}`),'',`【お客様へのアドバイス】`,...adv.flatMap(it=>[`■ ${it.t}`,...cm(it)]),NEXT,GEN].join('\n');
     sc.innerHTML=`<div class="status s-ok">点検の入力が完了しました</div>
     <p class="note info saveok" id="svst" role="status">${esc(saveText())}</p>
+    <p class="small" style="margin:8px 0 0"><b>${esc(countLine())}</b></p>
     <h2 class="h" style="margin-top:12px">点検結果</h2>
     <p class="small" style="margin:0">${esc(S.v)} ／ 受付番号 ${esc(S.r)} ／ 定期点検（架装部分）</p>
     <div class="tally">${cnt.map(c=>`<div class="${pillC(c[0])}"><b>${c[1]}</b><span>${esc(c[0])}</span></div>`).join('')}</div>
@@ -513,17 +544,18 @@ function render(){
     
     $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);$('cpmsg').textContent='コピーしました。';}catch(e){$('cpmsg').textContent='コピーできませんでした。画面の文章を選んでコピーしてください。';}};
     $('staff').oninput=e=>{S.staff=e.target.value;};$('staff').onchange=()=>{if(S.saved&&MDB)MDB.collection('records').doc(docId(S.r)).update({担当者:S.staff||''}).catch(()=>{});};
+    if(S.draftOn){dropDraft(S.r);S.draftOn=false;}
     if(!S.saved&&!S.saving)autoSave();
     $('rep').onclick=()=>openReport(its,cnt,adv,cm,NEXT,GEN,'rep');$('man').onclick=()=>openReport(its,cnt,adv,cm,NEXT,GEN,'man');
     $('xl').onclick=()=>exportXlsx($('cpmsg'));
-    $('next').onclick=start;
+    $('next').onclick=()=>start();
   }
   else if(S.step==='donedraft'){
     sc.innerHTML=`<div class="status s-gray">下書きを保存しました</div><h2 class="h" style="margin-top:12px">点検へは進めません</h2>
     <p>店長（または責任者）が内容を確認し、確定または削除します。<span class="kari teian">提案</span></p>
     <p class="note warn">FileMakerへの入力はまだ行わないでください。点検の入力が完了してから手入力します。</p>
     <div class="btns"><button class="primary" id="next">次の車両を確認する</button></div>`;
-    $('next').onclick=start;
+    $('next').onclick=()=>start();
   }
 }
 let MDB=null,MREC=[],mDel=null;
@@ -592,7 +624,7 @@ if(!window.XLSX){msg.textContent='Excelの部品を読み込めませんでし�
   catch(e){msg.textContent=e&&e.code==='declined'?'保存を取りやめました。':'保存できませんでした。';}
 }
 $('mxl').onclick=()=>exportAll($('mmsg'));$('sxl').onclick=()=>exportAll($('smsg'));
-const CM=it=>it.s.filter(x=>/説明/.test(x.h)).flatMap(x=>x.l.join('').split(/別紙|第\d+章/)[0].split(/(?<=」)/).map(t=>t.trim()).filter(Boolean));
+const CM=it=>it.s.filter(x=>/説明/.test(x.h)).flatMap(x=>fixCnt(x.l.join('').split(/別紙|第\d+章/)[0]).split(/(?<=」)/).map(t=>t.trim()).filter(Boolean));
 let DL=null;(async()=>{try{DL=await window.claude?.use?.('downloads');}catch(e){}})();
 async function exportXlsx(msg){
   if(!window.XLSX){msg.textContent='Excelの部品を読み込めませんでした。再読み込みしてください。';return;}
@@ -624,7 +656,7 @@ function showDoc(tab){
   <tr><th>V番号</th><td>${esc(S.v)}</td><th>受付番号</th><td>${esc(S.r)}</td></tr>
   <tr><th>点検メニュー</th><td>定期点検（架装部分・${its.length}項目）</td><th>担当者</th><td>${esc(S.staff||'　')}</td></tr>
   <tr><th>適用マニュアル</th><td colspan="3">${esc(DATA.src||'')}</td></tr></table>
-  <h3>点検結果の集計</h3><p class="rsum">${cnt.map(c=>`${esc(c[0])} ${c[1]}項目`).join('　／　')}　／　重大な異常 ${crit.length?crit.length+'件':'なし'}</p>
+  <h3>点検結果の集計</h3><p class="rsum">${esc(countLine())}</p><p class="rsum">${cnt.map(c=>`${esc(c[0])} ${c[1]}項目`).join('　／　')}　／　重大な異常 ${crit.length?crit.length+'件':'なし'}</p>
   <h3>項目ごとの結果</h3><div class="scroll"><table class="rt stack"><thead><tr><th>No.</th><th>点検項目</th><th>判定</th><th>備考</th></tr></thead><tbody>
   ${its.map(it=>`<tr class="${S.res[it.no]==='OK'?'':'hl'}"><td data-l="No.">${it.no}</td><td data-l="点検項目">${esc(it.t)}</td><td data-l="判定"><b>${esc(S.res[it.no])}</b></td><td data-l="備考">${esc(S.memo[it.no]||'')}</td></tr>`).join('')}</tbody></table></div>
   <h3>お客様へのアドバイス</h3>${adv.length?adv.map(it=>`<p><b>${esc(it.t)}</b><br>${cm(it).map(esc).join('<br>')}</p>`).join(''):'<p>今回の点検では、調整や交換が必要な箇所はありませんでした。</p>'}
@@ -636,12 +668,13 @@ function manualHtml(its,cm,NEXT,GEN){
   const d=new Date(),day=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
   const need=its.filter(it=>['要調整','要修理・交換'].includes(S.res[it.no])||S.crit[it.no]),ok=its.filter(it=>S.res[it.no]==='OK'&&!S.crit[it.no]),skip=its.filter(it=>NEEDR.includes(S.res[it.no]));
   const say=it=>{const c=cm(it);return c.length?`<div class="say">${c.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:'<p class="small">この項目には定型文がありません。</p>';};
-  const note34=it=>it.no===34?'<p class="small"><span class="kari">要確認</span>原文は「全32項目」です。現行のリストは34項目のため、技術担当の確認が必要です。</p>':'';
+  const note34=it=>it.no===34?'<p class="small"><span class="kari">要確認</span>原文の「全32項目」は、今回実施した件数に置き換えて表示しています。原文の修正は技術担当の確認待ちです。</p>':'';
   const card=(it,extra)=>`<div class="mitem"><h4><span>No.${it.no} ${esc(it.t)}</span><span class="pill ${pillC(S.res[it.no],S.crit[it.no])}">${esc(S.res[it.no])}${S.crit[it.no]?'・重大':''}</span></h4>${S.memo[it.no]?`<div class="lbl">担当者の記録</div><p style="margin:0">${esc(S.memo[it.no])}</p>`:''}${extra||''}<div class="lbl">説明の文例（マニュアルの定型文）</div>${say(it)}${note34(it)}</div>`;
   return `<div class="rhead">${document.querySelector('.logo').outerHTML}<div><h2>お客様説明マニュアル</h2><p>この車両の点検結果用 ／ 試作・架空データ</p></div></div>
   <table class="meta"><tr><th>点検日</th><td>${day}</td><th>店舗</th><td>サンプル店（架空）</td></tr>
   <tr><th>V番号</th><td>${esc(S.v)}</td><th>受付番号</th><td>${esc(S.r)}</td></tr>
-  <tr><th>説明する人</th><td>${esc(S.staff||'　')}</td><th>出典</th><td>${esc(DATA.src||'')}</td></tr></table>
+  <tr><th>説明する人</th><td>${esc(S.staff||'　')}</td><th>出典</th><td>${esc(DATA.src||'')}</td></tr>
+  <tr><th>点検件数</th><td colspan="3">${esc(countLine())}</td></tr></table>
   <p class="small">社内用です。お客様へは作業レポートをお渡しし、この文書を見ながら説明してください。定型文には「調整した場合」「交換を提案する場合」の文が混ざっています。今回の状況に合う文だけを使ってください。</p>
   <h3>説明の流れ（マニュアル 2-4）</h3><ol>${['点検結果（判定）を説明する','補修や交換が必要な箇所は、写真を見せて説明する','予防整備（腐食対策、部品の更新など）を提案する','次回の点検時期を案内する','使い方の注意点と簡単なアドバイスを伝える','すべて説明し終えたことを確かめてから引き渡す'].map(t=>`<li>${esc(t)}</li>`).join('')}</ol>
   <p class="note warn" style="margin:8px 0">確認された状況を正確に説明し、追加整備や使用中止が必要な場合は、その理由をはっきり伝えてください（マニュアル 2-3）。</p>
@@ -655,14 +688,15 @@ $('tRep').onclick=()=>showDoc('rep');$('tMan').onclick=()=>showDoc('man');$('rpr
 $('rxl').onclick=()=>exportXlsx($('rmsg'));
 $('rclose').onclick=()=>{$('report').hidden=true;};
 $('rcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('rbody').innerText);$('rmsg').textContent='コピーしました。';}catch(e){$('rmsg').textContent='コピーできませんでした。';}};
-function start(){S={step:'input',raw:preset?preset.v:''};preset=null;document.querySelectorAll('#cases button').forEach(b=>b.setAttribute('aria-pressed','false'));$('hint').textContent='';render();}
+function start(keep){if(!keep)setActive(null);S={step:'input',raw:preset?preset.v:''};preset=null;document.querySelectorAll('#cases button').forEach(b=>b.setAttribute('aria-pressed','false'));$('hint').textContent='';render();}
 function pick(c){S={step:'input',raw:c.v};preset=c;document.querySelectorAll('#cases button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===c.id?'true':'false'));$('hint').textContent=c.hint;render();
   if(matchMedia('(max-width:760px)').matches)document.querySelector('.phone').scrollIntoView({behavior:'smooth',block:'start'});}
 $('cases').innerHTML=CASES.map(c=>`<button type="button" data-id="${c.id}" aria-pressed="false">${c.label}</button>`).join('');
 $('cases').onclick=e=>{const b=e.target.closest('button');if(b)pick(CASES.find(c=>c.id===b.dataset.id));};
-function reset(){recs=SEED.map(o=>({...o}));lastNew=-1;renderRecs();preset=null;start();}
-$('reset').onclick=reset;
-reset();
+function reset(keep){recs=SEED.map(o=>({...o}));lastNew=-1;renderRecs();preset=null;start(keep);}
+$('reset').onclick=()=>reset();
+reset(true);
+DATAP.then(()=>{const a=getActive();if(a&&ldD()[a]&&S.step==='input'&&!S.raw)resume(a,true);});
 }
 </script>
 
