@@ -27,7 +27,7 @@ header{padding-block:32px 28px;max-width:1240px;margin:0 auto}
 h1{font-size:clamp(28px,4vw,36px);line-height:1.2;letter-spacing:.02em;margin:0 0 8px;font-weight:700}
 header p{margin:0;color:#ccc;max-width:60em;font-size:15px}
 .wrap{max-width:1240px;margin:0 auto;padding-block:16px 48px;display:grid;gap:24px;grid-template-columns:minmax(0,400px) minmax(0,1fr);grid-template-areas:"phone manual" "phone cases" "phone recs" "phone rules";align-items:start}
-.phone{grid-area:phone;background:var(--card);border:1px solid var(--line);border-radius:28px;overflow:hidden;position:sticky;top:16px}
+.phone{grid-area:phone;background:var(--card);border:1px solid var(--line);border-radius:28px;overflow:hidden;overflow:clip;position:sticky;top:16px}
 .manual{grid-area:manual}
 .mlist{display:grid;gap:10px;margin-top:14px}
 .mbtn{display:flex;justify-content:space-between;align-items:center;text-align:left;background:var(--card);border:2px solid var(--line);color:var(--ink);border-radius:16px;padding:14px 16px}
@@ -202,6 +202,22 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .rules dd{margin:0;font-size:14px;color:var(--sub)}
 .rules ul{margin:0;padding-left:1.2em}
 @media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr);grid-template-areas:"manual" "cases" "phone" "recs" "rules"}.phone{position:static;border-radius:20px}#screen{min-height:0}}
+.cpbar{position:sticky;top:0;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:10px 0 4px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.cpbar .c{white-space:nowrap}.cpbar .c b{font-size:18px;margin:0 2px}.cpbar .c.ng b{color:var(--red)}.cpbar .c.adj b{color:var(--amb)}.cpbar .c.un b{color:var(--blue)}
+.cpbar .ok{color:var(--blue);font-weight:700}
+.cpbar button,.cpwarn button{font-size:14px;min-height:36px;padding:4px 10px;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--ink)}
+.cp{border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:10px 10px 12px;margin:10px 0;background:var(--card);scroll-margin-top:90px}
+.cp.cp-ok{border-left-color:var(--blue)}.cp.cp-ng{border-left-color:var(--red);background:var(--redbg)}.cp.cp-adj{border-left-color:var(--amb);background:var(--ambbg)}
+.cp.flash{outline:3px solid var(--blue);outline-offset:2px}
+.cp .cph{font-weight:700;margin:0 0 4px}
+.cpb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.cpb button{background:var(--card);border:1px solid var(--line);color:var(--ink);font-size:16px;min-height:44px;padding:6px 4px;border-radius:10px}
+.cpb button.on[data-c="OK"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.cpb button.on[data-c="NG"]{background:var(--red);border-color:var(--red);color:#fff}
+.cpb button.on[data-c="再調整"]{background:var(--amb);border-color:var(--amb);color:#fff}
+.cp label.cpl{margin-top:8px;display:block;font-size:14px}.cp input.cpm{width:100%;font-size:16px;margin-top:4px;box-sizing:border-box}
+.cpwarn{margin-top:10px}.cpwarn ul{margin:6px 0 0;padding-left:18px}.cpwarn li{margin:4px 0}
+.cplist{margin:4px 0 0;padding-left:18px;font-size:13px}
 </style>
 </head>
 <body>
@@ -296,7 +312,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
   <div class="xl">
     <div class="xlbar"><span class="fx">fx</span><span id="xlcell">A1</span></div>
     <div class="xlgrid" id="xlgrid" tabindex="0"></div>
-    <div class="xltabs" role="tablist"><button role="tab" data-sh="0" aria-selected="true">点検記録</button><button role="tab" data-sh="1" aria-selected="false">点検明細</button></div>
+    <div class="xltabs" role="tablist"><button role="tab" data-sh="0" aria-selected="true">点検記録</button><button role="tab" data-sh="1" aria-selected="false">点検明細</button><button role="tab" data-sh="2" aria-selected="false">確認ポイント</button></div>
   </div>
   <p class="small" id="sstate">読み込み中…</p>
 </section>
@@ -338,8 +354,17 @@ const hasNum=it=>it.s.some(x=>x.l.some(t=>{NUM.lastIndex=0;return NUM.test(t);})
 const mk=t=>esc(t).replace(NUM,'<mark class="num">$1</mark>');
 const lines=a=>'<div class="lines">'+a.map(t=>t.replace(/^[・･]\s*/,'')).map(t=>`<p class="${/^(《|【|■|▼|[①-⑳]|\d）|ポイント|使用工具|必要工具|手順|※)/.test(t)||/[：:]$/.test(t)?'sh':''}">${mk(t)}</p>`).join('')+'</div>';
 const UNI=['OK','要調整','要修理・交換','対象外','未実施','判定保留'],NEEDR=['対象外','未実施','判定保留'],DONE=r=>r&&!['未実施','判定保留'].includes(r);
-const CONF=no=>{const r=S.res&&S.res[no];return !!(DONE(r)&&(!NEEDR.includes(r)||((S.memo&&S.memo[no])||'').trim()));};
+const CONF=no=>{const r=S.res&&S.res[no];return !!(DONE(r)&&(!NEEDR.includes(r)||((S.memo&&S.memo[no])||'').trim())&&!cpBlock(no).length);};
 const IMPL=['OK','要調整','要修理・交換'];
+/* ---- 確認ポイント（マニュアルの点検方法の①②…ごと）---- */
+const CPO=['OK','NG','再調整'],CPC={};
+const cps=it=>{if(CPC[it.no])return CPC[it.no];const out=[];it.s.filter(x=>/方法/.test(x.h)).forEach(x=>{const pre=(x.h.match(/^【[^】]+】/)||[''])[0];let cur=null;x.l.forEach(t=>{if(/^[①-⑳]/.test(t)){cur={t:pre+t.trim(),l:[],s:x};out.push(cur);}else if(cur)cur.l.push(t);});});return CPC[it.no]=out;};
+const cpL=no=>{const it=DATA&&DATA.items.find(x=>x.no===+no);return it?cps(it):[];};
+const cpSt=no=>{const L=cpL(no),r=(S.cp&&S.cp[no])||{},m=(S.cpm&&S.cpm[no])||{},st={n:L.length,ok:[],ng:[],adj:[],un:[],nomemo:[]};L.forEach((c,i)=>{const v=r[i];if(!v)st.un.push(i);else if(v==='OK')st.ok.push(i);else if(v==='NG')st.ng.push(i);else{st.adj.push(i);if(!(m[i]||'').trim())st.nomemo.push(i);}});return st;};
+/* 判定を確定できない理由。OKはNG・未チェックが残ると不可。要調整・要修理・交換は未チェックが残ると不可。再調整のメモは常に必須 */
+const cpBlock=(no,r)=>{r=r===undefined?(S.res&&S.res[no]):r;const st=cpSt(no),b=[];if(r&&IMPL.includes(r)&&st.un.length)b.push(['未チェック',st.un]);if(r==='OK'&&st.ng.length)b.push(['NG',st.ng]);if(st.nomemo.length)b.push(['再調整のメモが未入力',st.nomemo]);return b;};
+const cpLines=no=>{const L=cpL(no),r=(S.cp&&S.cp[no])||{},m=(S.cpm&&S.cpm[no])||{};return L.map((c,i)=>({i,t:c.t,v:r[i]||'',m:m[i]||''})).filter(x=>x.v==='NG'||x.v==='再調整');};
+const cpTxt=x=>`${x.v}：${x.t}${x.m?'（'+x.m+'）':''}`;
 const counts=()=>{const its=DATA.items,c=u=>its.filter(it=>S.res[it.no]===u).length;return {total:its.length,impl:its.filter(it=>IMPL.includes(S.res[it.no])).length,na:c('対象外'),nd:c('未実施'),hold:c('判定保留'),un:its.filter(it=>!S.res[it.no]).length};};
 const countLine=()=>{const k=counts();return `全${k.total}項目／実施${k.impl}件／対象外${k.na}件`+(k.nd?`／未実施${k.nd}件`:'')+(k.hold?`／判定保留${k.hold}件`:'')+(k.un?`／未判定${k.un}件`:'');};
 const fixCnt=(t,live)=>String(t).replace(/全\d+項目を/g,live?'今回実施した〈実施件数〉項目を':()=>`今回実施した${counts().impl}項目を`);
@@ -351,10 +376,10 @@ const setActive=r=>{try{r?localStorage.setItem(AKEY,r):localStorage.removeItem(A
 const getActive=()=>{try{return localStorage.getItem(AKEY);}catch(e){return null;}};
 const RESUMABLE=['doneok','menu','pre','list','item'];
 function saveDraft(){if(!S||!S.r||!S.draftOn)return;const o=ldD(),d=new Date();
-  o[S.r]={v:S.v,r:S.r,step:RESUMABLE.includes(S.step)?S.step:'list',cur:S.cur||null,res:S.res||{},memo:S.memo||{},crit:S.crit||{},halt:S.halt||null,staff:S.staff||'',updated:`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+  o[S.r]={v:S.v,r:S.r,step:RESUMABLE.includes(S.step)?S.step:'list',cur:S.cur||null,res:S.res||{},memo:S.memo||{},cp:S.cp||{},cpm:S.cpm||{},crit:S.crit||{},halt:S.halt||null,staff:S.staff||'',updated:`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
   svD(o);setActive(S.r);}
 function dropDraft(r){const o=ldD();delete o[r];svD(o);if(getActive()===r)setActive(null);}
-function resume(r,auto){const d=ldD()[r];if(!d)return;S={step:d.step,v:d.v,r:d.r,cur:d.cur,res:d.res||{},memo:d.memo||{},crit:d.crit||{},halt:d.halt||null,staff:d.staff||'',raw:d.v,recIdx:-1,draftOn:true,resumed:auto?'auto':'manual'};
+function resume(r,auto){const d=ldD()[r];if(!d)return;S={step:d.step,v:d.v,r:d.r,cur:d.cur,res:d.res||{},memo:d.memo||{},cp:d.cp||{},cpm:d.cpm||{},crit:d.crit||{},halt:d.halt||null,staff:d.staff||'',raw:d.v,recIdx:-1,draftOn:true,resumed:auto?'auto':'manual'};
   if(S.halt)S.step='list';if(!DATA&&['pre','list','item'].includes(S.step))S.step='menu';setActive(r);render();}
 const pillC=(r,c)=>c||r==='要修理・交換'?'s-ng':r==='OK'?'s-ok':r==='対象外'?'s-gray':'s-unk';
 const judg=c=>{const m=c&&c.h.match(/[（(]([^）)]+)[）)]/);const o=m?m[1].split(/\s*[\/／]\s*/).map(x=>x.trim()).filter(Boolean):[];return o.length>1?o:['OK','要調整','要交換'];};
@@ -436,7 +461,7 @@ function render(){
     if(dup){$('fix').onclick=()=>{S.dupHit=null;render();$('rno').select();};$('dupdraft').onclick=()=>go('draft',{kind:'dup'});}
     else{$('back').onclick=()=>go('input');$('go').onclick=()=>{const n=norm(inp.value);if(!n)return;S.r=n;
       const dd=ldD()[n],hit=(dd?{v:dd.v,r:dd.r,at:'途中の点検 '+dd.updated}:null)||recs.find(x=>x.r===n)||MREC.map(m=>({v:m.V番号,r:m.受付番号,at:'マスターデータ '+m.点検日})).find(x=>x.r===n);if(hit){S.dupHit=hit;render();return;}
-      recs.push({v:S.v,r:n,st:'done',at:now()});lastNew=recs.length-1;S.recIdx=lastNew;renderRecs();go('doneok',{draftOn:true,res:{},memo:{},crit:{},halt:null});};}
+      recs.push({v:S.v,r:n,st:'done',at:now()});lastNew=recs.length-1;S.recIdx=lastNew;renderRecs();go('doneok',{draftOn:true,res:{},memo:{},cp:{},cpm:{},crit:{},halt:null});};}
   }
   else if(S.step==='draft'){
     const lab={ng:['s-ng','不一致：確定不可（下書き）'],unk:['s-unk','未確認：確定不可（下書き）'],none:['s-gray','該当なし：確定不可（下書き）'],dup:['s-gray','受付番号重複：確定不可（下書き）']}[S.kind];
@@ -465,7 +490,7 @@ function render(){
     <p class="lead">今回行う点検を選んでください。</p>
     <div class="mlist"><button class="mbtn" id="m0"><span>定期点検（架装部分）<small>点検項目 ${DATA?DATA.items.length:34}件 ／ 推奨：年1回以上。過酷使用は半年〜1年以内</small></span><span aria-hidden="true">›</span></button></div>
     <p class="small">出典：定期点検リスト（2026/03/07）・定期点検マニュアル VSS-MNT-001 Rev.1.0（2025/12/25、167ページ版）。ベース車両の機関・下回り整備は対象外です。</p>`;
-    $('m0').onclick=()=>{if(!DATA){sc.insertAdjacentHTML('beforeend','<p class="note err">点検データを読み込めませんでした。再読み込みしてください。</p>');return;}go('pre',{res:S.res||{},memo:S.memo||{},crit:S.crit||{}});};
+    $('m0').onclick=()=>{if(!DATA){sc.insertAdjacentHTML('beforeend','<p class="note err">点検データを読み込めませんでした。再読み込みしてください。</p>');return;}go('pre',{res:S.res||{},memo:S.memo||{},cp:S.cp||{},cpm:S.cpm||{},crit:S.crit||{}});};
   }
   else if(S.step==='pre'){
     sc.innerHTML=`<p class="small">${esc(S.v)} ／ ${esc(S.r)}</p><h2 class="h">点検を始める前に</h2>
@@ -480,23 +505,26 @@ function render(){
     ${S.resumed?`<p class="note info" role="status">${S.resumed==='auto'?'前回の続きから再開しました。':'途中の点検を再開しました。'}判定と備考は、この端末に保存されていた内容です。</p>`:''}
     ${H?`<div class="note err" role="alert"><b>この点検は中断中です（項目${H.no}、${esc(H.at)} 記録）</b>重大な異常の記録を保存しました。上長とVSS本部へ報告してください。ほかの項目の点検と完了はできません。<br><span class="small" style="color:inherit">中断を解除する手順と権限は未決のため、この試作には解除の操作はありません。</span></div>`
       :cr.length?`<p class="note err">重大な異常が入力されています。その項目で「異常の記録を保存して中断する」を押してください。点検は完了できません。</p>`:''}
-    <ul class="ilist">${its.map(it=>{const r=S.res[it.no],c=S.crit[it.no];return `<li><button data-no="${it.no}" ${H&&H.no!==it.no?'disabled':''}><span class="no">${it.no}</span><span class="it">${esc(it.t)}</span><span class="pill ${r||c?pillC(r,c):'s-gray'}">${H&&H.no===it.no?'中断':c?'重大':r?esc(r)+(NEEDR.includes(r)&&!((S.memo[it.no]||'').trim())?'（理由なし）':''):'未'}</span></button></li>`}).join('')}</ul>
-    <div class="btns"><button class="primary" id="fin" ${ok?'':'disabled'}>点検の入力を完了する</button>${ok?'':`<p class="small" style="margin:0">未判定・未実施・判定保留・重大な異常が残っていると完了できません。</p>`}${H?'':'<button class="link" id="allok">試作用：未判定の項目をすべてOKにする</button>'}<button class="link" id="other">別の車両を受け付ける（この点検は途中のまま保存）</button></div>`;
+    <ul class="ilist">${its.map(it=>{const r=S.res[it.no],c=S.crit[it.no];return `<li><button data-no="${it.no}" ${H&&H.no!==it.no?'disabled':''}><span class="no">${it.no}</span><span class="it">${esc(it.t)}${(()=>{const q=cpSt(it.no);return q.n&&(q.n-q.un.length)?`<br><span class="small">確認 ${q.n-q.un.length}/${q.n}${q.ng.length?` ・NG ${q.ng.length}`:''}${q.adj.length?` ・再調整 ${q.adj.length}`:''}</span>`:'';})()}</span><span class="pill ${r||c?pillC(r,c):'s-gray'}">${H&&H.no===it.no?'中断':c?'重大':r?esc(r)+(NEEDR.includes(r)&&!((S.memo[it.no]||'').trim())?'（理由なし）':cpBlock(it.no).length?'（チェック未完了）':''):'未'}</span></button></li>`}).join('')}</ul>
+    <div class="btns"><button class="primary" id="fin" ${ok?'':'disabled'}>点検の入力を完了する</button>${ok?'':`<p class="small" style="margin:0">未判定・未実施・判定保留・重大な異常、確認ポイントの未チェック（OKの項目はNGも）が残っていると完了できません。</p>`}${H?'':'<button class="link" id="allok">試作用：未判定の項目をすべてOKにする</button>'}<button class="link" id="other">別の車両を受け付ける（この点検は途中のまま保存）</button></div>`;
     $('other').onclick=()=>{saveDraft();start();window.scrollTo(0,0);};
     sc.querySelectorAll('.ilist button').forEach(b=>b.onclick=()=>go('item',{cur:+b.dataset.no}));
-    if($('allok'))$('allok').onclick=()=>{its.forEach(it=>{if(!S.res[it.no])S.res[it.no]='OK';});saveDraft();render();};
+    if($('allok'))$('allok').onclick=()=>{its.forEach(it=>{if(S.res[it.no])return;S.cp=S.cp||{};const r=S.cp[it.no]=S.cp[it.no]||{};cps(it).forEach((c,i)=>{if(!r[i])r[i]='OK';});if(!cpBlock(it.no,'OK').length)S.res[it.no]='OK';});saveDraft();render();};
     $('fin').onclick=()=>{if(!ok)return;if(S.recIdx>=0){recs[S.recIdx].st='fin';lastNew=S.recIdx;renderRecs();}go('finish');};
   }
   else if(S.step==='item'){
+    S.cp=S.cp||{};S.cpm=S.cpm||{};
     const it=DATA.items.find(x=>x.no===S.cur),sec=k=>it.s.filter(x=>x.h.includes(k)),crit=it.s.find(x=>x.h.includes('点検基準')),opts=judg(crit);
     const HT=!!(S.halt&&S.halt.no===it.no),ab=sec('異常時'),cm=it.s.filter(x=>/説明/.test(x.h)),rest=it.s.filter(x=>!ab.includes(x)&&!cm.includes(x));
     sc.innerHTML=`<p class="small">${esc(S.v)} ／ 項目 ${it.no} / ${DATA.items.length}${{13:'（マニュアルでは項目13が2章：端子と充電システム。1枚にまとめています）',27:'（マニュアルでは「項目26」と表記。リストに合わせて27）',28:'（マニュアルでは「項目26」と表記。リストに合わせて28）'}[it.no]||''}</p><h2 class="h" style="font-size:20px">${esc(it.t)}</h2>
+    ${cps(it).length?'<div class="cpbar" id="cpbar" role="status" aria-live="polite"></div>':'<p class="small"><span class="kari">仮</span>この項目はマニュアルに手順の番号（①②…）がないため、確認ポイントごとのチェックはありません。項目全体で判定してください。</p>'}
     ${hasNum(it)?'<p class="note warn"><span class="kari">仮</span>この項目の<mark class="num">数値</mark>（トルク・電圧など）は一般値です。車種・年式・装備別の基準が確認できるまでは参考値として扱ってください。</p>':''}
     ${it.no===25?'<p class="note warn">リストでは「別紙④ 冷蔵庫 庫内冷却性能チェックシート」も使います（別紙はフォルダにありません）。</p>':''}
     ${ab.map(x=>`<div class="caution"><b>注意事項：${esc(x.h)}</b>${lines(x.l)}</div>`).join('')}
-    ${rest.map(x=>`<details class="work" ${/方法/.test(x.h)?'open':''}><summary><span>${esc(x.h)}</span></summary><div class="body">${lines(x.l)}</div></details>`).join('')}
+    ${rest.map(x=>/方法/.test(x.h)&&cps(it).some(c=>c.s===x)?`<details class="work" open><summary><span>${esc(x.h)}</span></summary><div class="body"><p class="small" style="margin:0 0 6px">確認ポイントごとに OK／NG／再調整 を押してください。その場で調整した場合は「再調整」を押し、何を調整したかを書きます。もう一度押すと取り消せます。<span class="kari">仮</span></p>${cpHtml(it,x,HT)}</div></details>`:`<details class="work" ${/方法/.test(x.h)?'open':''}><summary><span>${esc(x.h)}</span></summary><div class="body">${lines(x.l)}</div></details>`).join('')}
     ${cm.map(x=>`<details class="work"><summary><span>お客様への説明：${esc(x.h)}</span></summary><div class="body">${lines(x.l.map(t=>fixCnt(t,true)))}</div></details>`).join('')}
     <p class="f" style="font-weight:700;margin:18px 0 6px">判定<span class="req" style="color:var(--red);font-size:13px;margin-left:6px">必須</span></p>
+    <div class="cpwarn" id="cpwarn"></div>
     <div class="jud">${UNI.map(o=>`<button class="${S.res[it.no]===o?'on':''}" data-o="${esc(o)}" ${HT?'disabled':''}>${esc(o)}</button>`).join('')}</div>
     <p class="small"><span class="kari">仮</span>判定区分は全項目共通にしています（技術側の確定待ち）。この項目のマニュアル上の区分：${esc(opts.join('／'))}</p>
     <label class="chk" style="border:0"><input type="checkbox" id="crit" ${S.crit[it.no]?'checked':''} ${HT?'disabled':''}><span class="v" style="font-size:16px;color:var(--red)">重大な異常あり（作業を中断して報告）</span></label>
@@ -504,15 +532,18 @@ function render(){
     ${HT?`<div class="note err" role="status"><b>中断中（${esc(S.halt.at)} に記録を保存）</b>この項目の判定・備考・重大な異常は変更できません。中断を解除する手順と権限は未決のため、この試作には解除の操作はありません。</div>`:''}
     <label class="f" for="memo">備考（不具合の詳細など）${NEEDR.includes(S.res[it.no])||(S.crit[it.no]&&!HT)?'<span class="req" style="color:var(--red);font-size:13px;margin-left:6px">理由は必須</span>':''}</label><textarea id="memo" ${HT?'readonly':''}>${esc(S.memo[it.no]||'')}</textarea>
     <p class="small">写真記録はこの試作には含みません。</p>
-    <div class="btns">${HT?'':S.crit[it.no]?`<button class="primary danger" id="halt" ${(S.memo[it.no]||'').trim()?'':'disabled'}>異常の記録を保存して中断する</button><p class="small" style="margin:0">異常の内容を備考に入力すると保存できます。保存しても点検は完了しません。重大な異常がある間は、次の項目へ進めません。</p>`:`<button class="primary" id="nx" ${S.res[it.no]&&(!NEEDR.includes(S.res[it.no])||(S.memo[it.no]||'').trim())?'':'disabled'}>${it.no<DATA.items.length?'判定して次の項目へ':'判定して一覧へ'}</button>`}<button class="link" id="back">一覧に戻る</button></div>`;
+    <div class="btns">${HT?'':S.crit[it.no]?`<button class="primary danger" id="halt" ${(S.memo[it.no]||'').trim()?'':'disabled'}>異常の記録を保存して中断する</button><p class="small" style="margin:0">異常の内容を備考に入力すると保存できます。保存しても点検は完了しません。重大な異常がある間は、次の項目へ進めません。</p>`:`<button class="primary" id="nx" ${S.res[it.no]&&(!NEEDR.includes(S.res[it.no])||(S.memo[it.no]||'').trim())&&!cpBlock(it.no).length?'':'disabled'}>${it.no<DATA.items.length?'判定して次の項目へ':'判定して一覧へ'}</button>`}<button class="link" id="back">一覧に戻る</button></div>`;
     if(!HT){
-    sc.querySelectorAll('.jud button').forEach(b=>b.onclick=()=>{S.res[it.no]=b.dataset.o;S.memo[it.no]=$('memo').value;saveDraft();const y=window.scrollY;render();window.scrollTo(0,y);});
-    $('memo').oninput=e=>{S.memo[it.no]=e.target.value;saveDraft();const v=e.target.value.trim();if($('nx'))$('nx').disabled=!(S.res[it.no]&&(!NEEDR.includes(S.res[it.no])||v));if($('halt'))$('halt').disabled=!v;};
+    sc.querySelectorAll('.jud button').forEach(b=>b.onclick=()=>{const o=b.dataset.o;if(o==='OK'&&cpBlock(it.no,'OK').length){S.tryOK=it.no;cpUI(it);$('cpwarn').scrollIntoView({block:'center'});return;}S.tryOK=null;S.res[it.no]=o;S.memo[it.no]=$('memo').value;saveDraft();const y=window.scrollY;render();window.scrollTo(0,y);});
+    sc.querySelectorAll('.cpb button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,o=b.dataset.c,r=S.cp[it.no]=S.cp[it.no]||{},m=S.cpm[it.no]=S.cpm[it.no]||{};if(r[i]===o)delete r[i];else r[i]=o;if(r[i]!=='NG'&&r[i]!=='再調整')delete m[i];S.memo[it.no]=$('memo').value;saveDraft();const y=window.scrollY;render();window.scrollTo(0,y);if(r[i]==='再調整'&&$('cpm'+i))$('cpm'+i).focus({preventScroll:true});});
+    sc.querySelectorAll('input.cpm').forEach(e=>e.oninput=()=>{const m=S.cpm[it.no]=S.cpm[it.no]||{};m[+e.dataset.i]=e.value;saveDraft();cpUI(it);});
+    $('memo').oninput=e=>{S.memo[it.no]=e.target.value;saveDraft();cpUI(it);if($('halt'))$('halt').disabled=!e.target.value.trim();};
     $('crit').onchange=e=>{S.crit[it.no]=e.target.checked;S.memo[it.no]=$('memo').value;saveDraft();const y=window.scrollY;render();window.scrollTo(0,y);};
-    if($('nx'))$('nx').onclick=()=>{if(S.crit[it.no]||S.halt)return;const nx=DATA.items.find(x=>x.no>it.no&&!CONF(x.no));nx?go('item',{cur:nx.no}):go('list');window.scrollTo(0,0);};
+    if($('nx'))$('nx').onclick=()=>{if(S.crit[it.no]||S.halt||cpBlock(it.no).length)return;S.tryOK=null;const nx=DATA.items.find(x=>x.no>it.no&&!CONF(x.no));nx?go('item',{cur:nx.no}):go('list');window.scrollTo(0,0);};
     if($('halt'))$('halt').onclick=()=>{const m=$('memo').value.trim();if(!m||!S.crit[it.no])return;const d=new Date();S.memo[it.no]=$('memo').value;S.halt={no:it.no,memo:m,at:`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};go('list');window.scrollTo(0,0);};
     }
-    $('back').onclick=()=>go('list');
+    $('back').onclick=()=>{S.tryOK=null;go('list');};
+    cpUI(it);
   }
   else if(S.step==='finish'&&(S.halt||DATA.items.some(it=>!CONF(it.no)||S.crit[it.no]))){S.step='list';render();return;}
   else if(S.step==='finish'){
@@ -521,14 +552,17 @@ function render(){
     const adv=ng.filter(it=>['要調整','要修理・交換'].includes(S.res[it.no]));
     const NEXT='次回の点検は、前回の点検から原則1年以内が目安です。長期旅・冬季・高温環境での使用が多い場合は、半年〜1年以内の点検をおすすめします。';
     const GEN='この点検はキャンピングカーの架装設備が対象です。車検や法定点検とは別です。追加整備が必要な場合は、作業前に内容と費用をご説明します。';
-    const txt=[`【点検結果】${S.v}／受付番号 ${S.r}`,countLine(),...cnt.map(c=>`${c[0]}：${c[1]}項目`),...ng.map(it=>`項目${it.no} ${it.t}：${S.res[it.no]}${S.memo[it.no]?'（'+S.memo[it.no]+'）':''}`),'',`【お客様へのアドバイス】`,...adv.flatMap(it=>[`■ ${it.t}`,...cm(it)]),NEXT,GEN].join('\n');
+    const cpAll=its.flatMap(it=>cpLines(it.no).map(x=>({...x,no:it.no,it}))),cpNG=cpAll.filter(x=>x.v==='NG'),cpADJ=cpAll.filter(x=>x.v==='再調整');
+    const txt=[`【点検結果】${S.v}／受付番号 ${S.r}`,countLine(),...cnt.map(c=>`${c[0]}：${c[1]}項目`),`確認ポイント：NG ${cpNG.length}件／再調整 ${cpADJ.length}件`,...ng.map(it=>`項目${it.no} ${it.t}：${S.res[it.no]}${S.memo[it.no]?'（'+S.memo[it.no]+'）':''}`),...cpAll.map(x=>`項目${x.no} ${cpTxt(x)}`),'',`【お客様へのアドバイス】`,...adv.flatMap(it=>[`■ ${it.t}`,...cm(it)]),NEXT,GEN].join('\n');
     sc.innerHTML=`<div class="status s-ok">点検の入力が完了しました</div>
     <p class="note info saveok" id="svst" role="status">${esc(saveText())}</p>
     <p class="small" style="margin:8px 0 0"><b>${esc(countLine())}</b></p>
     <h2 class="h" style="margin-top:12px">点検結果</h2>
     <p class="small" style="margin:0">${esc(S.v)} ／ 受付番号 ${esc(S.r)} ／ 定期点検（架装部分）</p>
     <div class="tally">${cnt.map(c=>`<div class="${pillC(c[0])}"><b>${c[1]}</b><span>${esc(c[0])}</span></div>`).join('')}</div>
-    ${ng.length?`<ul class="res">${ng.map(it=>`<li><span class="pill ${pillC(S.res[it.no])}">${esc(S.res[it.no])}</span><span><b>項目${it.no}</b> ${esc(it.t)}${S.memo[it.no]?`<br><span class="small">${esc(S.memo[it.no])}</span>`:''}</span></li>`).join('')}</ul>`:'<p>全項目OKでした。</p>'}
+    ${ng.length?`<ul class="res">${ng.map(it=>`<li><span class="pill ${pillC(S.res[it.no])}">${esc(S.res[it.no])}</span><span><b>項目${it.no}</b> ${esc(it.t)}${S.memo[it.no]?`<br><span class="small">${esc(S.memo[it.no])}</span>`:''}${cpLines(it.no).length?`<ul class="cplist">${cpLines(it.no).map(x=>`<li>${esc(cpTxt(x))}</li>`).join('')}</ul>`:''}</span></li>`).join('')}</ul>`:'<p>全項目OKでした。</p>'}
+    <h3 class="h" style="font-size:17px;margin:18px 0 4px">確認ポイントのNG・再調整</h3><p class="small" style="margin:0">NG ${cpNG.length}件 ／ 再調整 ${cpADJ.length}件</p>
+    ${cpAll.length?`<ul class="res">${cpAll.map(x=>`<li><span class="pill ${x.v==='NG'?'s-ng':'s-unk'}">${esc(x.v)}</span><span><b>項目${x.no}</b> ${esc(x.t)}${x.m?`<br><span class="small">${esc(x.m)}</span>`:''}</span></li>`).join('')}</ul>`:'<p class="small">ありません。</p>'}
     <details class="work"><summary><span>全34項目の結果を見る</span></summary><div class="body"><ul class="res">${its.map(it=>`<li><span class="pill ${pillC(S.res[it.no])}">${esc(S.res[it.no])}</span><span>${it.no}. ${esc(it.t)}</span></li>`).join('')}</ul></div></details>
     <h2 class="h" style="margin-top:24px">お客様へのアドバイス</h2>
     <p class="small" style="margin:0 0 8px">マニュアルの「お客様説明用コメント」をもとにしています。写真があれば見せながら説明してください。</p>
@@ -558,6 +592,19 @@ function render(){
     $('next').onclick=()=>start();
   }
 }
+function cpHtml(it,x,HT){const L=cps(it),f=x.l.findIndex(t=>/^[①-⑳]/.test(t)),r=S.cp[it.no]||{},m=S.cpm[it.no]||{};
+  return (f>0?lines(x.l.slice(0,f)):'')+L.map((c,i)=>c.s!==x?'':`<div class="cp ${{OK:'cp-ok',NG:'cp-ng','再調整':'cp-adj'}[r[i]]||''}" id="cp${i}"><p class="cph">${mk(c.t)}</p>${c.l.length?lines(c.l):''}<div class="cpb" role="group" aria-label="${esc(c.t)} の結果">${CPO.map(o=>`<button type="button" class="${r[i]===o?'on':''}" data-i="${i}" data-c="${o}" aria-pressed="${r[i]===o}" ${HT?'disabled':''}>${o}</button>`).join('')}</div>${r[i]==='再調整'?`<label class="f cpl" for="cpm${i}">何を調整したか<span class="req">必須</span></label><input type="text" class="cpm" id="cpm${i}" data-i="${i}" autocomplete="off" value="${esc(m[i]||'')}" placeholder="例 スカート後端のビスを増し締め（架空）" ${HT?'readonly':''}>`:r[i]==='NG'?`<label class="f cpl" for="cpm${i}">NGの内容（任意）</label><input type="text" class="cpm" id="cpm${i}" data-i="${i}" autocomplete="off" value="${esc(m[i]||'')}" ${HT?'readonly':''}>`:''}</div>`).join('');}
+function cpJump(i){const e=$('cp'+i);if(!e)return;const d=e.closest('details');if(d)d.open=true;e.scrollIntoView({behavior:'smooth',block:'center'});e.classList.add('flash');setTimeout(()=>e.classList.remove('flash'),1600);const b=e.querySelector('.cpb button');if(b)b.focus({preventScroll:true});}
+function cpUI(it){
+  const st=cpSt(it.no),L=cps(it),bar=$('cpbar'),w=$('cpwarn'),r=S.res[it.no];
+  if(bar){const first=[...st.un,...st.nomemo,...st.ng].sort((a,b)=>a-b)[0];bar.innerHTML=`<span class="c ng">NG<b>${st.ng.length}</b>件</span><span class="c adj">再調整<b>${st.adj.length}</b>件</span><span class="c un">未チェック<b>${st.un.length}</b>件</span>${st.un.length||st.nomemo.length?`<button type="button" id="cpnext">${st.un.length?'次の未チェックへ':'メモ未入力へ'}</button>`:'<span class="ok">全'+st.n+'か所チェック済み</span>'}`;
+    if($('cpnext'))$('cpnext').onclick=()=>cpJump(st.un.length?st.un[0]:st.nomemo[0]);}
+  const tgt=S.tryOK===it.no?'OK':r,b=tgt?cpBlock(it.no,tgt):(st.nomemo.length?[['再調整のメモが未入力',st.nomemo]]:[]);
+  if(S.tryOK===it.no&&!b.length)S.tryOK=null;
+  if(w){w.innerHTML=b.length?`<div class="note ${S.tryOK===it.no||r?'err':'warn'}" role="alert"><b>${S.tryOK===it.no?'まだ「OK」にできません。':r?`まだ「${esc(r)}」で確定できません。`:'確認ポイントに入力が必要です。'}</b>${b.map(([k,a])=>`<div style="margin-top:6px">${esc(k)} ${a.length}件</div><ul>${a.map(i=>`<li><button type="button" data-jump="${i}">${esc(L[i].t)} へ移動</button></li>`).join('')}</ul>`).join('')}${S.tryOK===it.no||r==='OK'?(st.ng.length?'<p class="small" style="margin:6px 0 0;color:inherit">NGが残っている間は「OK」にできません。その場で直した場合は「再調整」に変えて、何を調整したかを残してください。判定区分の選び方は技術側の確定待ちです（仮）。</p>':''):''}</div>`:'';
+    w.querySelectorAll('[data-jump]').forEach(x=>x.onclick=()=>cpJump(+x.dataset.jump));}
+  if($('nx'))$('nx').disabled=!(r&&(!NEEDR.includes(r)||(S.memo[it.no]||'').trim())&&!cpBlock(it.no).length);
+}
 let MDB=null,MREC=[],mDel=null;
 const docId=r=>String(r).replace(/[^A-Za-z0-9_-]/g,'_');
 const saveText=()=>S.saved?`マスターデータに保存しました（${S.saved}）。`:S.saveErr?S.saveErr:'マスターデータに保存しています…';
@@ -566,8 +613,11 @@ function buildRec(){
   const its=DATA.items,d=new Date(),c=u=>its.filter(it=>S.res[it.no]===u).length,cr=its.filter(it=>S.crit[it.no]).length,un=its.filter(it=>!S.res[it.no]).length;
   return {受付番号:S.r,V番号:S.v,点検日:`${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}`,店舗:'サンプル店（架空）',担当者:S.staff||'',確認者:'',点検メニュー:'定期点検（架装部分）',適用マニュアル:'VSS-MNT-001 Rev.1.0',状態:'下書き',FileMaker転記:'未転記',転記者:'',転記日:'',
     OK:c('OK'),要調整:c('要調整'),'要修理・交換':c('要修理・交換'),対象外:c('対象外'),未実施:c('未実施'),判定保留:c('判定保留'),未入力:un,重大な異常:cr,完了可否:(cr===0&&c('未実施')+c('判定保留')+un===0)?'完了可':'完了不可',備考:'',
-    明細:its.map(it=>({項目No:it.no,点検項目:it.t,判定:S.res[it.no]||'',重大な異常:S.crit[it.no]?'はい':'いいえ',理由備考:S.memo[it.no]||''})),保存日時:new Date().toISOString()};
+    明細:its.map(it=>({項目No:it.no,点検項目:it.t,判定:S.res[it.no]||'',重大な異常:S.crit[it.no]?'はい':'いいえ',理由備考:S.memo[it.no]||''})),確認明細:cpRows().map(x=>({項目No:x[0],点検項目:x[1],確認No:x[2],確認ポイント:x[3],結果:x[4],メモ:x[5]})),保存日時:new Date().toISOString()};
 }
+const H4=['受付番号','V番号','項目No','点検項目','確認No','確認ポイント','結果','メモ'];
+const cpRows=()=>DATA.items.flatMap(it=>{const r=(S.cp&&S.cp[it.no])||{},m=(S.cpm&&S.cpm[it.no])||{};return cps(it).map((c,i)=>[it.no,it.t,i+1,c.t,r[i]||'',m[i]||'']);});
+const W4=[{wch:16},{wch:10},{wch:7},{wch:40},{wch:7},{wch:44},{wch:8},{wch:36}];
 async function autoSave(){
   const sv=S;sv.saving=true;sv.saveErr='';
   const t=setTimeout(()=>{if(!sv.saved&&sv===S){sv.saveErr='保存に時間がかかっています。通信状況を確かめてください。';setSv();}},10000);
@@ -583,15 +633,15 @@ let SH=0,seen=null,fresh=new Set();
 const H1=['受付番号','V番号','点検日','店舗','担当者','確認者','点検メニュー','適用マニュアル','状態','FileMaker転記','転記者','転記日','OK','要調整','要修理・交換','対象外','未実施','判定保留','未入力','重大な異常','完了可否','備考'];
 const H2=['受付番号','V番号','項目No','点検項目','判定','重大な異常','理由・備考'];
 const colL=i=>{let s='';i++;while(i>0){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26);}return s;};
-function sheetRows(){return SH===0?MREC.map(m=>({k:m.受付番号,v:H1.map(h=>m[h]??'')})):MREC.flatMap(m=>(m.明細||[]).map(x=>({k:m.受付番号,v:[m.受付番号,m.V番号,x.項目No,x.点検項目,x.判定,x.重大な異常,x.理由備考]})));}
+function sheetRows(){return SH===0?MREC.map(m=>({k:m.受付番号,v:H1.map(h=>m[h]??'')})):SH===2?MREC.flatMap(m=>(m.確認明細||[]).map(x=>({k:m.受付番号,v:[m.受付番号,m.V番号,x.項目No,x.点検項目,x.確認No,x.確認ポイント,x.結果,x.メモ]}))):MREC.flatMap(m=>(m.明細||[]).map(x=>({k:m.受付番号,v:[m.受付番号,m.V番号,x.項目No,x.点検項目,x.判定,x.重大な異常,x.理由備考]})));}
 function renderSheet(){
-  const H=SH===0?H1:H2,rows=sheetRows(),cols=Math.max(H.length,8),nrow=Math.max(rows.length+1,20);
-  const cell=(v,ci)=>{const t=String(v??''),cls=[typeof v==='number'?'n':'',SH===1&&ci===3?'wrapc':'',(/要修理|完了不可/.test(t)||(t==='はい'))?'ng':''].filter(Boolean).join(' ');return `<td${cls?` class="${cls}"`:''}>${esc(t)}</td>`;};
+  const H=SH===0?H1:SH===2?H4:H2,rows=sheetRows(),cols=Math.max(H.length,8),nrow=Math.max(rows.length+1,20);
+  const cell=(v,ci)=>{const t=String(v??''),cls=[typeof v==='number'?'n':'',(SH===1&&ci===3)||(SH===2&&(ci===5||ci===7))?'wrapc':'',(/要修理|完了不可/.test(t)||t==='はい'||(SH===2&&t==='NG'))?'ng':''].filter(Boolean).join(' ');return `<td${cls?` class="${cls}"`:''}>${esc(t)}</td>`;};
   let h='<table><thead><tr><th></th>'+Array.from({length:cols},(_,i)=>`<th>${colL(i)}</th>`).join('')+'</tr></thead><tbody>';
   h+='<tr class="hdr"><th>1</th>'+Array.from({length:cols},(_,i)=>`<td>${esc(H[i]||'')}</td>`).join('')+'</tr>';
   for(let r=0;r<nrow-1;r++){const row=rows[r];h+=`<tr class="${row&&fresh.has(row.k)?'new':''}"><th>${r+2}</th>`+Array.from({length:cols},(_,i)=>row&&i<H.length?cell(row.v[i],i):'<td></td>').join('')+'</tr>';}
   $('xlgrid').innerHTML=h+'</tbody></table>';
-  $('xlcell').textContent=`${SH===0?'点検記録':'点検明細'}：${rows.length}行`;
+  $('xlcell').textContent=`${['点検記録','点検明細','確認ポイント'][SH]}：${rows.length}行`;
   $('sstate').textContent=MDB?(MREC.length?`点検記録 ${MREC.length}件（最新が上）`:'まだ記録はありません。スマホ画面で点検を完了すると、ここに自動で追加されます。'):$('sstate').textContent;
   $('sxl').disabled=!MREC.length;
 }
@@ -619,7 +669,8 @@ async function exportAll(msg){
 if(!window.XLSX){msg.textContent='Excelの部品を読み込めませんでした。';return;}if(!DL){msg.textContent='この画面ではファイルを保存できません。';return;}
   const w1=XLSX.utils.aoa_to_sheet([H1,...MREC.map(m=>H1.map(h=>m[h]??''))]),w2=XLSX.utils.aoa_to_sheet([H2,...MREC.flatMap(m=>(m.明細||[]).map(x=>[m.受付番号,m.V番号,x.項目No,x.点検項目,x.判定,x.重大な異常,x.理由備考]))]);
   w1['!cols']=H1.map((h,i)=>({wch:[16,10,11,16,12,10,20,22][i]||10}));w2['!cols']=[{wch:16},{wch:10},{wch:7},{wch:60},{wch:12},{wch:10},{wch:30}];
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,w1,'点検記録');XLSX.utils.book_append_sheet(wb,w2,'点検明細');
+  const w4=XLSX.utils.aoa_to_sheet([H4,...MREC.flatMap(m=>(m.確認明細||[]).map(x=>[m.受付番号,m.V番号,x.項目No,x.点検項目,x.確認No,x.確認ポイント,x.結果,x.メモ]))]);w4['!cols']=W4;
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,w1,'点検記録');XLSX.utils.book_append_sheet(wb,w2,'点検明細');XLSX.utils.book_append_sheet(wb,w4,'確認ポイント');
   const d=new Date();try{await DL.save({filename:`点検記録DB_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.xlsx`,data:new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'}))});msg.textContent='保存しました。';}
   catch(e){msg.textContent=e&&e.code==='declined'?'保存を取りやめました。':'保存できませんでした。';}
 }
@@ -638,7 +689,8 @@ async function exportXlsx(msg){
   w1['!cols']=H1.map((h,i)=>({wch:[16,10,11,16,12,10,20,22][i]||10}));w2['!cols']=[{wch:16},{wch:10},{wch:7},{wch:60},{wch:12},{wch:10},{wch:30}];
   const H3=['項目No','点検項目','判定','重大な異常','説明の区分','担当者の記録','説明の文例（定型文）'];const kb=it=>S.crit[it.no]||['要調整','要修理・交換'].includes(S.res[it.no])?'必ず説明':NEEDR.includes(S.res[it.no])?'理由を説明':'聞かれたら説明';
   const w3=XLSX.utils.aoa_to_sheet([H3,...its.map(it=>[it.no,it.t,S.res[it.no]||'',S.crit[it.no]?'はい':'いいえ',kb(it),S.memo[it.no]||'',CM(it).join('\n')])]);w3['!cols']=[{wch:7},{wch:50},{wch:12},{wch:10},{wch:14},{wch:30},{wch:90}];
-  XLSX.utils.book_append_sheet(wb,w1,'点検記録');XLSX.utils.book_append_sheet(wb,w2,'点検明細');XLSX.utils.book_append_sheet(wb,w3,'お客様説明');
+  const w4=XLSX.utils.aoa_to_sheet([H4,...cpRows().map(x=>[S.r,S.v,...x])]);w4['!cols']=W4;
+  XLSX.utils.book_append_sheet(wb,w1,'点検記録');XLSX.utils.book_append_sheet(wb,w2,'点検明細');XLSX.utils.book_append_sheet(wb,w4,'確認ポイント');XLSX.utils.book_append_sheet(wb,w3,'お客様説明');
   const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
   try{await DL.save({filename:`点検記録_${S.v}_${S.r}.xlsx`,data:new Uint8Array(buf)});msg.textContent='保存しました。';}
   catch(e){msg.textContent=e&&e.code==='declined'?'保存を取りやめました。':'保存できませんでした。';}
@@ -657,8 +709,9 @@ function showDoc(tab){
   <tr><th>点検メニュー</th><td>定期点検（架装部分・${its.length}項目）</td><th>担当者</th><td>${esc(S.staff||'　')}</td></tr>
   <tr><th>適用マニュアル</th><td colspan="3">${esc(DATA.src||'')}</td></tr></table>
   <h3>点検結果の集計</h3><p class="rsum">${esc(countLine())}</p><p class="rsum">${cnt.map(c=>`${esc(c[0])} ${c[1]}項目`).join('　／　')}　／　重大な異常 ${crit.length?crit.length+'件':'なし'}</p>
+  <p class="rsum">${(()=>{const a=its.flatMap(it=>cpLines(it.no));return `確認ポイント：全${its.reduce((n,it)=>n+cps(it).length,0)}か所　／　NG ${a.filter(x=>x.v==='NG').length}件　／　再調整 ${a.filter(x=>x.v==='再調整').length}件`;})()}</p>
   <h3>項目ごとの結果</h3><div class="scroll"><table class="rt stack"><thead><tr><th>No.</th><th>点検項目</th><th>判定</th><th>備考</th></tr></thead><tbody>
-  ${its.map(it=>`<tr class="${S.res[it.no]==='OK'?'':'hl'}"><td data-l="No.">${it.no}</td><td data-l="点検項目">${esc(it.t)}</td><td data-l="判定"><b>${esc(S.res[it.no])}</b></td><td data-l="備考">${esc(S.memo[it.no]||'')}</td></tr>`).join('')}</tbody></table></div>
+  ${its.map(it=>`<tr class="${S.res[it.no]==='OK'?'':'hl'}"><td data-l="No.">${it.no}</td><td data-l="点検項目">${esc(it.t)}</td><td data-l="判定"><b>${esc(S.res[it.no])}</b></td><td data-l="備考">${esc(S.memo[it.no]||'')}${cpLines(it.no).length?`<ul class="cplist">${cpLines(it.no).map(x=>`<li>${esc(cpTxt(x))}</li>`).join('')}</ul>`:''}</td></tr>`).join('')}</tbody></table></div>
   <h3>お客様へのアドバイス</h3>${adv.length?adv.map(it=>`<p><b>${esc(it.t)}</b><br>${cm(it).map(esc).join('<br>')}</p>`).join(''):'<p>今回の点検では、調整や交換が必要な箇所はありませんでした。</p>'}
   <h3>次回の点検時期</h3><p>${esc(NEXT)}</p><p class="small">${esc(GEN)}（承認前の文例）</p>
   <table class="sign"><tr><th>担当者</th><th>確認者</th><th>お客様確認</th></tr><tr><td></td><td></td><td></td></tr></table>`;
@@ -669,7 +722,7 @@ function manualHtml(its,cm,NEXT,GEN){
   const need=its.filter(it=>['要調整','要修理・交換'].includes(S.res[it.no])||S.crit[it.no]),ok=its.filter(it=>S.res[it.no]==='OK'&&!S.crit[it.no]),skip=its.filter(it=>NEEDR.includes(S.res[it.no]));
   const say=it=>{const c=cm(it);return c.length?`<div class="say">${c.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:'<p class="small">この項目には定型文がありません。</p>';};
   const note34=it=>it.no===34?'<p class="small"><span class="kari">要確認</span>原文の「全32項目」は、今回実施した件数に置き換えて表示しています。原文の修正は技術担当の確認待ちです。</p>':'';
-  const card=(it,extra)=>`<div class="mitem"><h4><span>No.${it.no} ${esc(it.t)}</span><span class="pill ${pillC(S.res[it.no],S.crit[it.no])}">${esc(S.res[it.no])}${S.crit[it.no]?'・重大':''}</span></h4>${S.memo[it.no]?`<div class="lbl">担当者の記録</div><p style="margin:0">${esc(S.memo[it.no])}</p>`:''}${extra||''}<div class="lbl">説明の文例（マニュアルの定型文）</div>${say(it)}${note34(it)}</div>`;
+  const card=(it,extra)=>`<div class="mitem"><h4><span>No.${it.no} ${esc(it.t)}</span><span class="pill ${pillC(S.res[it.no],S.crit[it.no])}">${esc(S.res[it.no])}${S.crit[it.no]?'・重大':''}</span></h4>${S.memo[it.no]?`<div class="lbl">担当者の記録</div><p style="margin:0">${esc(S.memo[it.no])}</p>`:''}${cpLines(it.no).length?`<div class="lbl">確認ポイントのNG・再調整</div><ul>${cpLines(it.no).map(x=>`<li>${esc(cpTxt(x))}</li>`).join('')}</ul>`:''}${extra||''}<div class="lbl">説明の文例（マニュアルの定型文）</div>${say(it)}${note34(it)}</div>`;
   return `<div class="rhead">${document.querySelector('.logo').outerHTML}<div><h2>お客様説明マニュアル</h2><p>この車両の点検結果用 ／ 試作・架空データ</p></div></div>
   <table class="meta"><tr><th>点検日</th><td>${day}</td><th>店舗</th><td>サンプル店（架空）</td></tr>
   <tr><th>V番号</th><td>${esc(S.v)}</td><th>受付番号</th><td>${esc(S.r)}</td></tr>

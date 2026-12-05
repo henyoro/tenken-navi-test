@@ -42,8 +42,13 @@ async function receive(p, v, r) {
   await p.fill('#rno', r); await p.click('#go');
   await p.click('#tomenu'); await p.click('#m0'); await p.click('#startl');
 }
+// 項目の中の確認ポイント（①②…）をすべてOKにする
+async function cpAllOk(p) {
+  await p.evaluate(() => { for (let k = 0; k < 40; k++) { const c = [...document.querySelectorAll('.cp')].find(x => !x.querySelector('.cpb button.on')); if (!c) break; c.querySelector('.cpb button[data-c="OK"]').click(); } });
+}
 async function judge(p, no, val, memo) {
   await p.click(`.ilist button[data-no="${no}"]`);
+  if (['OK', '要調整', '要修理・交換'].includes(val)) await cpAllOk(p);
   await p.click(`.jud button[data-o="${val}"]`);
   if (memo !== undefined) await p.fill('#memo', memo);
   if (await p.$('#nx')) { if (!(await p.isDisabled('#nx'))) { await p.click('#back'); return; } }
@@ -185,6 +190,75 @@ async function run(browser, W) {
     await p.click('[data-mode="sheet"]');
     ok((await p.textContent('#sstate')).includes('1件'), tag('D Excel記録画面に1件'));
     ok(await noOverflow(p), tag('D 横スクロールが出ない'));
+    await ctx.close();
+  }
+  // ---- E. 確認ポイントごとの OK／NG／再調整（項目の中のチェック）
+  {
+    const ctx = await newCtx(browser, W); const p = await open(ctx, errs); await toWorker(p);
+    const flat = async sel => (await p.textContent(sel)).replace(/\s/g, '');
+    await receive(p, 'V000777', 'R-20261205-601');
+    await p.click('.ilist button[data-no="1"]');
+    const n = await p.$$eval('.cp', a => a.length);
+    ok(n === 4, tag(`E 項目1に確認ポイントが4か所（実際 ${n}）`));
+    ok((await flat('#cpbar')).includes('NG0件再調整0件未チェック4件'), tag('E 上部に「NG 0件・再調整 0件・未チェック 4件」'));
+    await p.click('.jud button[data-o="OK"]');
+    ok(!(await p.$('.jud button.on')), tag('E 未チェックが残るとOKを選べない'));
+    ok((await p.textContent('#cpwarn')).includes('まだ「OK」にできません') && (await p.$$('#cpwarn [data-jump]')).length === 4, tag('E 理由と、該当箇所へ移動するボタン4つが出る'));
+    await p.click('#cpwarn [data-jump="2"]'); await p.waitForTimeout(800);
+    ok(await p.evaluate(() => { const r = document.getElementById('cp2').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }), tag('E 移動ボタンで該当の確認ポイントが画面に入る'));
+    await p.click('#cp0 .cpb button[data-c="OK"]');
+    await p.click('#cp1 .cpb button[data-c="NG"]');
+    await p.click('#cp2 .cpb button[data-c="再調整"]');
+    await p.click('#cp3 .cpb button[data-c="OK"]');
+    ok((await flat('#cpbar')).includes('NG1件再調整1件未チェック0件'), tag('E 件数表示が NG1・再調整1・未チェック0 になる'));
+    ok(await p.evaluate(() => getComputedStyle(document.getElementById('cpbar')).position === 'sticky'), tag('E 件数表示はスクロールしても上に残る（sticky）'));
+    await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2)); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => { const r = document.getElementById('cpbar').getBoundingClientRect(); return r.top >= -1 && r.top < 20; }), tag('E 下へスクロールしても件数表示が画面上部に見えている'));
+    await p.click('.jud button[data-o="OK"]');
+    ok(!(await p.$('.jud button.on')) && (await p.textContent('#cpwarn')).includes('NG 1件'), tag('E NGが残るとOKを選べない'));
+    await p.click('.jud button[data-o="要調整"]');
+    ok(await p.isDisabled('#nx'), tag('E 再調整のメモが空だと確定できない'));
+    ok((await p.textContent('#cpwarn')).includes('再調整のメモが未入力'), tag('E メモ未入力の案内が出る'));
+    await p.fill('#cpm2', 'リヤバンパー固定ボルトを増し締め（架空）');
+    await p.fill('#cpm1', 'スカート前端のビス脱落（架空）');
+    ok(!(await p.isDisabled('#nx')), tag('E メモを入れると「要調整」で確定できる'));
+    await p.click('#nx');
+    await p.click('#back');
+    ok((await text(p)).includes('確認 4/4 ・NG 1 ・再調整 1'), tag('E 一覧に確認ポイントの件数が出る'));
+    await p.reload(); await p.waitForTimeout(600);
+    await p.click('.ilist button[data-no="1"]');
+    ok((await p.inputValue('#cpm2')) === 'リヤバンパー固定ボルトを増し締め（架空）' && !!(await p.$('#cp1 .cpb button.on[data-c="NG"]')), tag('E 途中保存でNG・再調整とメモが残る'));
+    await p.click('#back');
+    await judge(p, 2, 'OK');
+    await p.click('.ilist button[data-no="2"]'); await p.click('#cp0 .cpb button[data-c="NG"]');
+    ok(await p.isDisabled('#nx') && (await p.textContent('#cpwarn')).includes('まだ「OK」で確定できません'), tag('E OK判定のあとでNGにすると確定できない'));
+    await p.click('#cp0 .cpb button[data-c="OK"]');
+    await p.click('#back');
+    await p.click('.ilist button[data-no="30"]');
+    ok(!(await p.$('.cp')) && (await text(p)).includes('確認ポイントごとのチェックはありません'), tag('E 項目30（手順番号なし）は項目全体で判定'));
+    await p.click('#back');
+    await p.click('#allok');
+    ok(!(await p.isDisabled('#fin')), tag('E 試作用の一括OKで確認ポイントも埋まり完了できる'));
+    await p.click('#fin'); await p.waitForTimeout(400);
+    const t = await text(p);
+    ok(t.includes('確認ポイントのNG・再調整') && t.includes('リヤバンパー固定ボルトを増し締め（架空）') && t.includes('NG 1件 ／ 再調整 1件'), tag('E 結果画面にNG・再調整とメモが出る'));
+    await p.click('#rep');
+    const rep = await p.textContent('#rbody');
+    ok(rep.includes('再調整：③ リヤバンパーの固定状態確認（リヤバンパー固定ボルトを増し締め（架空））') && rep.includes('NG 1件'), tag('E 作業レポートに確認ポイントの結果とメモ'));
+    await p.click('#tMan');
+    ok((await p.textContent('#rbody')).includes('スカート前端のビス脱落（架空）'), tag('E お客様説明マニュアルにも出る'));
+    await p.click('#rclose');
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#xl')]);
+    fs.mkdirSync(OUT, { recursive: true });
+    const file = path.join(OUT, `w${W}_E_${dl.suggestedFilename()}`);
+    await dl.saveAs(file);
+    const wb = XLSX.read(fs.readFileSync(file));
+    const cp = wb.Sheets['確認ポイント'] ? XLSX.utils.sheet_to_json(wb.Sheets['確認ポイント']) : [];
+    const adj = cp.find(x => x['結果'] === '再調整'), ng = cp.find(x => x['結果'] === 'NG');
+    ok(cp.length > 100 && adj && adj['メモ'] === 'リヤバンパー固定ボルトを増し締め（架空）' && ng && ng['項目No'] === 1, tag(`E Excel「確認ポイント」シートに全行とメモ（${cp.length}行）`));
+    await p.click('[data-mode="sheet"]'); await p.click('.xltabs button[data-sh="2"]');
+    ok((await p.textContent('#xlgrid')).includes('リヤバンパー固定ボルトを増し締め（架空）'), tag('E Excel記録画面の「確認ポイント」タブにも出る'));
+    ok(await noOverflow(p), tag('E 横スクロールが出ない'));
     await ctx.close();
   }
   ok(errs.length === 0, tag('ページのJavaScriptエラーなし' + (errs.length ? '：' + errs.join(' / ') : '')));
